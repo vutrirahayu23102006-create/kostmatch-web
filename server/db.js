@@ -84,6 +84,7 @@ export async function initDatabase() {
       lifestyle_json TEXT NOT NULL,
       rules_json TEXT NOT NULL,
       facilities_json TEXT NOT NULL,
+      gallery_json MEDIUMTEXT,
       lat DOUBLE NOT NULL DEFAULT 5.2015,
       lng DOUBLE NOT NULL DEFAULT 97.0635,
       partner_verified TINYINT(1) NOT NULL DEFAULT 1,
@@ -141,7 +142,15 @@ export async function initDatabase() {
     ) ENGINE=InnoDB
   `);
 
-  // Pastikan kolom owner_id, lat, lng tersedia jika tabel kosts sudah dibuat sebelumnya
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      email VARCHAR(160) PRIMARY KEY,
+      otp_code VARCHAR(16) NOT NULL,
+      expires_at BIGINT NOT NULL
+    ) ENGINE=InnoDB
+  `);
+
+  // Pastikan kolom owner_id, lat, lng, gallery_json tersedia jika tabel kosts sudah dibuat sebelumnya
   const [ownerCol] = await pool.query("SHOW COLUMNS FROM kosts LIKE 'owner_id'");
   if (ownerCol.length === 0) {
     await pool.query(
@@ -153,6 +162,10 @@ export async function initDatabase() {
     await pool.query(
       'ALTER TABLE kosts ADD COLUMN lat DOUBLE NOT NULL DEFAULT 5.2015 AFTER facilities_json, ADD COLUMN lng DOUBLE NOT NULL DEFAULT 97.0635 AFTER lat'
     );
+  }
+  const [galCol] = await pool.query("SHOW COLUMNS FROM kosts LIKE 'gallery_json'");
+  if (galCol.length === 0) {
+    await pool.query('ALTER TABLE kosts ADD COLUMN gallery_json MEDIUMTEXT AFTER facilities_json');
   }
   await pool.query('ALTER TABLE kosts MODIFY COLUMN image MEDIUMTEXT NOT NULL');
 

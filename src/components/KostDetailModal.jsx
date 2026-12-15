@@ -13,6 +13,8 @@ import {
   Heart,
   GitCompare,
   ExternalLink,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { LIFESTYLE_FILTERS, formatRupiah, normalizeWhatsAppNumber } from '../data/mockKosts';
 
@@ -29,6 +31,7 @@ export default function KostDetailModal({
   user,
 }) {
   const [detailTab, setDetailTab] = useState('deskripsi'); // deskripsi | fasilitas | lokasi | ulasan
+  const [photoIndex, setPhotoIndex] = useState(0);
   const [includeDeposit, setIncludeDeposit] = useState(true);
   const [extraElectronicsCount, setExtraElectronicsCount] = useState(0);
 
@@ -177,13 +180,69 @@ export default function KostDetailModal({
         </div>
 
         <div className="grid gap-6 p-6 lg:grid-cols-12">
-          {/* Kolom Kiri: Foto & Tab Konten */}
+          {/* Kolom Kiri: Multi-Foto Galeri & Tab Konten */}
           <div className="space-y-4 lg:col-span-7">
-            <img
-              src={kost.image}
-              alt={kost.name}
-              className="h-64 w-full rounded-2xl object-cover shadow-xs"
-            />
+            {(() => {
+              const photos =
+                Array.isArray(kost.gallery) && kost.gallery.length > 0
+                  ? kost.gallery
+                  : [kost.image];
+              const safeIdx = photoIndex % photos.length;
+              return (
+                <div className="space-y-2">
+                  <div className="relative overflow-hidden rounded-2xl bg-slate-100 shadow-xs">
+                    <img
+                      src={photos[safeIdx]}
+                      alt={`${kost.name} foto ${safeIdx + 1}`}
+                      className="h-64 w-full object-cover"
+                    />
+                    {photos.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhotoIndex((i) => (i === 0 ? photos.length - 1 : i - 1))
+                          }
+                          className="absolute top-1/2 left-3 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md hover:bg-white"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhotoIndex((i) => (i === photos.length - 1 ? 0 : i + 1))
+                          }
+                          className="absolute top-1/2 right-3 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md hover:bg-white"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                        <span className="absolute right-3 bottom-3 rounded-full bg-slate-900/75 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                          {safeIdx + 1} / {photos.length}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {photos.length > 1 && (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {photos.map((src, idx) => (
+                        <button
+                          key={`${src}-${idx}`}
+                          type="button"
+                          onClick={() => setPhotoIndex(idx)}
+                          className={`h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                            idx === safeIdx
+                              ? 'border-[#5B21B6] ring-2 ring-purple-200'
+                              : 'border-transparent opacity-70 hover:opacity-100'
+                          }`}
+                        >
+                          <img src={src} alt="" className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Tab Switcher (Deskripsi, Fasilitas, Lokasi, Ulasan) */}
             <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-purple-200 bg-white p-1.5">

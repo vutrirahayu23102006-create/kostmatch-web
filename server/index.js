@@ -103,6 +103,7 @@ async function mapKostRow(row) {
     lifestyle: JSON.parse(row.lifestyle_json),
     rules: JSON.parse(row.rules_json),
     facilities: JSON.parse(row.facilities_json),
+    gallery: row.gallery_json ? JSON.parse(row.gallery_json) : [row.image],
     lat: Number(row.lat ?? 5.2015),
     lng: Number(row.lng ?? 97.0635),
     partnerVerified: Boolean(row.partner_verified),
@@ -221,6 +222,66 @@ app.patch('/api/auth/profile', requireAuth, async (req, res) => {
   }
 });
 
+// Lupa Kata Sandi & Reset Password (OTP 6-digit + Bcrypt)
+app.post('/api/auth/forgot-password', async (req, res) => {
+  try {
+    const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+    const [rows] = await pool.execute('SELECT id FROM users WHERE email = ?', [normalizedEmail]);
+    if (rows.length === 0) {
+      return res.status(404).json({ ok: false, message: 'Email tidak terdaftar.' });
+    }
+
+    const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = Date.now() + 15 * 60 * 1000;
+
+    await pool.execute(
+      `INSERT INTO password_resets (email, otp_code, expires_at)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE otp_code = VALUES(otp_code), expires_at = VALUES(expires_at)`,
+      [normalizedEmail, otpCode, expiresAt]
+    );
+
+    res.json({
+      ok: true,
+      message: 'Kode OTP reset kata sandi telah dibuat (berlaku 15 menit).',
+      demoOtp: otpCode,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+    const otpCode = String(req.body.otpCode || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ ok: false, message: 'Kata sandi baru minimal 6 karakter.' });
+    }
+
+    const [rows] = await pool.execute('SELECT * FROM password_resets WHERE email = ?', [
+      normalizedEmail,
+    ]);
+    const resetRow = rows[0];
+    if (!resetRow || resetRow.otp_code !== otpCode || Date.now() > Number(resetRow.expires_at)) {
+      return res.status(400).json({ ok: false, message: 'Kode OTP salah atau sudah kedaluwarsa.' });
+    }
+
+    const hash = bcrypt.hashSync(newPassword, 10);
+    await pool.execute('UPDATE users SET password_hash = ? WHERE email = ?', [
+      hash,
+      normalizedEmail,
+    ]);
+    await pool.execute('DELETE FROM password_resets WHERE email = ?', [normalizedEmail]);
+
+    res.json({ ok: true, message: 'Kata sandi berhasil diubah! Silakan masuk.' });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 // Kosts (D2)
 app.get('/api/kosts', async (_req, res) => {
   try {
@@ -238,13 +299,22 @@ app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, r
     const id = `kost-${Date.now()}`;
     const status = Number(k.availableRooms) > 0 ? 'READY' : 'FILLED';
 
+    const galleryArr =
+      Array.isArray(k.gallery) && k.gallery.length > 0
+        ? k.gallery
+        : [
+            k.image ||
+              'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80',
+          ];
+    const coverImage = galleryArr[0];
+
     await pool.execute(
       `INSERT INTO kosts (
         id, name, area, gender, status, available_rooms, total_rooms, owner_id,
         owner_name, whatsapp, image, base_rent, electricity_est, water_fee,
         cleaning_fee, deposit, extra_electronics_fee, power_watt,
-        lifestyle_json, rules_json, facilities_json, lat, lng, partner_verified
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        lifestyle_json, rules_json, facilities_json, gallery_json, lat, lng, partner_verified
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         k.name,
@@ -256,8 +326,7 @@ app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, r
         req.user.id,
         k.ownerName || req.user.name,
         k.whatsapp || '081234567890',
-        k.image ||
-          'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80',
+        coverImage,
         Number(k.baseRent) || 0,
         Number(k.electricityEst) || 0,
         Number(k.waterFee) || 0,
@@ -268,6 +337,7 @@ app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, r
         JSON.stringify(k.lifestyle || {}),
         JSON.stringify(k.rules || ['Aturan disesuaikan dengan preferensi gaya hidup kost']),
         JSON.stringify(k.facilities || ['WiFi', 'Kamar Mandi Dalam', 'Dapur Bersama']),
+        JSON.stringify(galleryArr),
         Number(k.lat) || 5.2015,
         Number(k.lng) || 97.0635,
         0,

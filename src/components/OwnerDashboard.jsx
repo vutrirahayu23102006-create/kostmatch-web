@@ -36,9 +36,10 @@ export default function OwnerDashboard({
   const [newCleaning, setNewCleaning] = useState(25000);
   const [newDeposit, setNewDeposit] = useState(300000);
   const [newRooms, setNewRooms] = useState(4);
-  const [newImage, setNewImage] = useState(
-    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80'
-  );
+  const [newGallery, setNewGallery] = useState([
+    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80',
+  ]);
+  const [newPhotoUrlInput, setNewPhotoUrlInput] = useState('');
   const [newWhatsapp, setNewWhatsapp] = useState(user?.whatsapp || '081234567890');
   const [newLifestyle, setNewLifestyle] = useState({
     petFriendly: false,
@@ -65,24 +66,32 @@ export default function OwnerDashboard({
   }
 
   function handleImageUpload(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 800;
-        const scale = Math.min(1, maxW / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        setNewImage(canvas.toDataURL('image/jpeg', 0.75));
+    const files = Array.from(e.target.files || []).slice(0, 5);
+    for (const file of files) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 800;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          setNewGallery((prev) => [...prev, dataUrl].slice(0, 5));
+        };
+        img.src = reader.result;
       };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function handleAddPhotoUrl() {
+    if (!newPhotoUrlInput.trim()) return;
+    setNewGallery((prev) => [...prev, newPhotoUrlInput.trim()].slice(0, 5));
+    setNewPhotoUrlInput('');
   }
 
   function handleCreateKost(e) {
@@ -99,7 +108,8 @@ export default function OwnerDashboard({
       deposit: Number(newDeposit) || 0,
       availableRooms: Number(newRooms) || 1,
       totalRooms: Number(newRooms) || 1,
-      image: newImage.trim(),
+      image: newGallery[0] || '',
+      gallery: newGallery,
       ownerName: user?.name || 'Pemilik Kost',
       whatsapp: newWhatsapp.trim() || '081234567890',
       lifestyle: newLifestyle,
@@ -283,13 +293,14 @@ export default function OwnerDashboard({
               </div>
             </label>
             <div className="text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
-              <span>Foto Kamar (Upload dari Galeri HP/Laptop atau tempel URL)</span>
-              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+              <span>Galeri Foto Kamar (maks. 5 foto — Upload dari Galeri atau URL)</span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-xl border border-[#5B21B6] bg-purple-50 px-3.5 py-2 text-xs font-bold text-[#5B21B6] hover:bg-purple-100">
-                  Pilih Foto dari Galeri
+                  + Upload Foto (Bisa Banyak)
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     onChange={handleImageUpload}
                     className="hidden"
                   />
@@ -297,18 +308,40 @@ export default function OwnerDashboard({
                 <input
                   type="url"
                   placeholder="Atau tempel URL foto https://..."
-                  value={newImage.startsWith('data:') ? '' : newImage}
-                  onChange={(e) => setNewImage(e.target.value)}
-                  className="min-w-48 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  value={newPhotoUrlInput}
+                  onChange={(e) => setNewPhotoUrlInput(e.target.value)}
+                  className="min-w-44 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
-                {newImage && (
-                  <img
-                    src={newImage}
-                    alt="Preview kamar"
-                    className="h-11 w-16 rounded-lg border border-slate-200 object-cover"
-                  />
-                )}
+                <button
+                  type="button"
+                  onClick={handleAddPhotoUrl}
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  Tambah URL
+                </button>
               </div>
+              {newGallery.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {newGallery.map((src, idx) => (
+                    <div key={`${src.slice(0, 24)}-${idx}`} className="relative">
+                      <img
+                        src={src}
+                        alt={`Foto ${idx + 1}`}
+                        className="h-14 w-20 rounded-xl border border-slate-200 object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewGallery((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-xs"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
