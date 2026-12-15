@@ -1,0 +1,233 @@
+import { useState } from 'react';
+import {
+  ShieldCheck,
+  Users,
+  Building2,
+  CalendarCheck,
+  Bot,
+  PlusCircle,
+  Trash2,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
+
+export default function AdminDashboard({
+  kosts,
+  surveys,
+  faqs,
+  metrics,
+  onTogglePartnerVerified,
+  onAddFaq,
+  onDeleteFaq,
+}) {
+  const [keyword, setKeyword] = useState('');
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
+
+  function handleFaqSubmit(e) {
+    e.preventDefault();
+    if (!keyword.trim() || !question.trim() || !answer.trim()) return;
+    onAddFaq({
+      keyword: keyword.trim(),
+      question: question.trim(),
+      answer: answer.trim(),
+    });
+    setKeyword('');
+    setQuestion('');
+    setAnswer('');
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-extrabold text-[#5B21B6]">
+          Dashboard Administrator Sistem
+        </h2>
+        <p className="text-sm text-slate-600">
+          Validasi kemitraan properti kost, kelola Master Data FAQ Basis Pengetahuan
+          Bot (D5), serta pantau laporan pengguna & transaksi survey.
+        </p>
+      </div>
+
+      {/* Laporan Pengguna, Transaksi Survey & Metrik Bot (DFD Level 0) */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Total Pengguna</span>
+            <Users className="h-4 w-4 text-[#5B21B6]" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900">
+            {metrics?.usersCount ?? '-'}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Pencari: {metrics?.seekersCount ?? 0} • Pemilik: {metrics?.ownersCount ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Total Properti Kost</span>
+            <Building2 className="h-4 w-4 text-[#5B21B6]" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900">
+            {metrics?.kostsCount ?? kosts.length}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Tervalidasi: {kosts.filter((k) => k.partnerVerified !== false).length}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Transaksi Survey</span>
+            <CalendarCheck className="h-4 w-4 text-emerald-600" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-emerald-600">
+            {metrics?.surveysCount ?? surveys.length}
+          </p>
+          <p className="text-[11px] text-slate-400">
+            Disetujui: {metrics?.approvedSurveys ?? 0} • Ulasan Sah:{' '}
+            {metrics?.reviewsCount ?? 0}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Master FAQ Bot (D5)</span>
+            <Bot className="h-4 w-4 text-[#5B21B6]" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900">{faqs.length}</p>
+          <p className="text-[11px] text-slate-400">Basis Pengetahuan Aktif</p>
+        </div>
+      </div>
+
+      {/* Validasi Kemitraan Properti */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-5 w-5 text-[#5B21B6]" />
+          <h3 className="text-base font-bold text-slate-900">
+            Validasi Kemitraan Properti Kost
+          </h3>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">
+                <th className="py-2.5">Nama Kost</th>
+                <th className="py-2.5">Pemilik & WA</th>
+                <th className="py-2.5">Status Kemitraan</th>
+                <th className="py-2.5 text-right">Aksi Validasi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {kosts.map((k) => {
+                const verified = k.partnerVerified !== false;
+                return (
+                  <tr key={k.id}>
+                    <td className="py-3 font-bold text-slate-800">
+                      {k.name}
+                      <p className="text-xs font-normal text-slate-400">{k.area}</p>
+                    </td>
+                    <td className="py-3 text-xs text-slate-600">
+                      {k.ownerName} • {k.whatsapp}
+                    </td>
+                    <td className="py-3">
+                      {verified ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Mitra Tervalidasi
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                          <XCircle className="h-3.5 w-3.5" /> Menunggu Validasi
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 text-right">
+                      <button
+                        onClick={() => onTogglePartnerVerified(k.id, !verified)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          verified
+                            ? 'border border-slate-300 text-slate-600 hover:bg-slate-100'
+                            : 'bg-[#5B21B6] text-white hover:bg-[#4C1D95]'
+                        }`}
+                      >
+                        {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Master Data FAQ Basis Pengetahuan Bot (D5) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <Bot className="h-5 w-5 text-[#5B21B6]" />
+          <h3 className="text-base font-bold text-slate-900">
+            Master Data FAQ Basis Pengetahuan Bot (D5)
+          </h3>
+        </div>
+
+        <form onSubmit={handleFaqSubmit} className="mt-4 grid gap-3 sm:grid-cols-12">
+          <input
+            type="text"
+            required
+            placeholder="Kata kunci (misal: parkir,wifi)"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:col-span-3"
+          />
+          <input
+            type="text"
+            required
+            placeholder="Pertanyaan cepat (muncul di Chatbot)"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:col-span-4"
+          />
+          <input
+            type="text"
+            required
+            placeholder="Jawaban otomatis Bot..."
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:col-span-3"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#5B21B6] px-3 py-2 text-xs font-bold text-white hover:bg-[#4C1D95] sm:col-span-2"
+          >
+            <PlusCircle className="h-4 w-4" /> Tambah FAQ
+          </button>
+        </form>
+
+        <div className="mt-4 space-y-2">
+          {faqs.map((f) => (
+            <div
+              key={f.id}
+              className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3"
+            >
+              <div>
+                <p className="text-xs font-bold text-slate-800">{f.question}</p>
+                <p className="mt-0.5 text-xs text-slate-600">{f.answer}</p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-400">
+                  Keywords: {f.keyword}
+                </p>
+              </div>
+              <button
+                onClick={() => onDeleteFaq(f.id)}
+                title="Hapus FAQ"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

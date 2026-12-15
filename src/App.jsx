@@ -1,0 +1,823 @@
+import { useEffect, useMemo, useState } from 'react';
+import { X, GitCompare, Home } from 'lucide-react';
+import { INITIAL_KOSTS, INITIAL_SURVEYS, INITIAL_USERS, LIFESTYLE_FILTERS } from './data/mockKosts';
+import Navbar from './components/Navbar';
+import HeroBanner from './components/HeroBanner';
+import FilterSidebar from './components/FilterSidebar';
+import KostCard from './components/KostCard';
+import KostDetailModal from './components/KostDetailModal';
+import KostMapSection from './components/KostMapSection';
+import CompareView from './components/CompareView';
+import FavoritesView from './components/FavoritesView';
+import CustomerSurveysView from './components/CustomerSurveysView';
+import OwnerDashboard from './components/OwnerDashboard';
+import AdminDashboard from './components/AdminDashboard';
+import LifestyleMatcherModal from './components/LifestyleMatcherModal';
+import ChatbotWidget from './components/ChatbotWidget';
+import AuthModal from './components/AuthModal';
+
+const STORAGE_CURRENT_USER_KEY = 'kostmatch_current_user_v1';
+const STORAGE_TOKEN_KEY = 'kostmatch_token_v1';
+const STORAGE_FAVORITES_KEY = 'kostmatch_favorites_v1';
+
+function loadStoredFavorites() {
+  try {
+    const raw = localStorage.getItem(STORAGE_FAVORITES_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadStoredCurrentUser() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CURRENT_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadStoredToken() {
+  try {
+    return localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export default function App() {
+  const [user, setUser] = useState(loadStoredCurrentUser);
+  const [token, setToken] = useState(loadStoredToken);
+  const [apiOnline, setApiOnline] = useState(false);
+
+  const [kosts, setKosts] = useState(INITIAL_KOSTS);
+  const [surveys, setSurveys] = useState(INITIAL_SURVEYS);
+  const [verifiedTenants, setVerifiedTenants] = useState({
+    'kost-1:Aulia Putri': true,
+  });
+  const [faqs, setFaqs] = useState([]);
+  const [adminMetrics, setAdminMetrics] = useState(null);
+
+  // Saat buka link, langsung terbuka tampilan Customer (explore)
+  const [activeTab, setActiveTab] = useState('explore'); // explore | compare | surveys | owner | admin
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedFilters, setSelectedFilters] = useState({});
+  const [selectedGender, setSelectedGender] = useState('Semua');
+  const [priceRange, setPriceRange] = useState('all');
+  const [sortBy, setSortBy] = useState('default');
+  const [onlyReady, setOnlyReady] = useState(false);
+
+  const [compareIds, setCompareIds] = useState(['kost-1', 'kost-2']);
+  const [favoriteIds, setFavoriteIds] = useState(loadStoredFavorites);
+  const [detailKostId, setDetailKostId] = useState(null);
+  const [matcherOpen, setMatcherOpen] = useState(false);
+
+  const [authModalState, setAuthModalState] = useState({
+    open: false,
+    mode: 'login',
+    role: 'seeker',
+    notice: '',
+  });
+
+  async function refreshAllFromApi() {
+    try {
+      const healthRes = await fetch('/api/health');
+      if (!healthRes.ok) return;
+      setApiOnline(true);
+
+      const [kostsRes, surveysRes, vtRes, faqsRes, metricsRes] = await Promise.all([
+        fetch('/api/kosts'),
+        fetch('/api/surveys'),
+        fetch('/api/verified-tenants'),
+        fetch('/api/faqs'),
+        fetch('/api/admin/metrics'),
+      ]);
+
+      if (kostsRes.ok) setKosts(await kostsRes.json());
+      if (surveysRes.ok) setSurveys(await surveysRes.json());
+      if (vtRes.ok) setVerifiedTenants(await vtRes.json());
+      if (faqsRes.ok) setFaqs(await faqsRes.json());
+      if (metricsRes.ok) setAdminMetrics(await metricsRes.json());
+    } catch {
+      setApiOnline(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadInitialData() {
+      try {
+        const healthRes = await fetch('/api/health');
+        if (!healthRes.ok || cancelled) return;
+        setApiOnline(true);
+
+        const [kostsRes, surveysRes, vtRes, faqsRes, metricsRes] = await Promise.all([
+          fetch('/api/kosts'),
+          fetch('/api/surveys'),
+          fetch('/api/verified-tenants'),
+          fetch('/api/faqs'),
+          fetch('/api/admin/metrics'),
+        ]);
+
+        if (cancelled) return;
+        if (kostsRes.ok) setKosts(await kostsRes.json());
+        if (surveysRes.ok) setSurveys(await surveysRes.json());
+        if (vtRes.ok) setVerifiedTenants(await vtRes.json());
+        if (faqsRes.ok) setFaqs(await faqsRes.json());
+        if (metricsRes.ok) setAdminMetrics(await metricsRes.json());
+      } catch {
+        if (!cancelled) setApiOnline(false);
+      }
+    }
+    loadInitialData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (user) {
+        localStorage.setItem(STORAGE_CURRENT_USER_KEY, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(STORAGE_CURRENT_USER_KEY);
+      }
+      if (token) {
+        localStorage.setItem(STORAGE_TOKEN_KEY, token);
+      } else {
+        localStorage.removeItem(STORAGE_TOKEN_KEY);
+      }
+      localStorage.setItem(STORAGE_FAVORITES_KEY, JSON.stringify(favoriteIds));
+    } catch {
+      // ignore
+    }
+  }, [user, token, favoriteIds]);
+
+  function authHeaders(extra = {}) {
+    return token ? { Authorization: `Bearer ${token}`, ...extra } : extra;
+  }
+
+  const filteredKosts = useMemo(() => {
+    const list = kosts.filter((kost) => {
+      if (onlyReady && kost.status !== 'READY') return false;
+      if (selectedGender !== 'Semua' && kost.gender !== selectedGender) return false;
+
+      if (priceRange === 'under1m' && kost.baseRent >= 1000000) return false;
+      if (priceRange === '1m-1.5m' && (kost.baseRent < 1000000 || kost.baseRent > 1500000)) {
+        return false;
+      }
+      if (priceRange === 'over1.5m' && kost.baseRent <= 1500000) return false;
+
+      const matchesSearch =
+        !searchQuery.trim() ||
+        kost.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        kost.area.toLowerCase().includes(searchQuery.toLowerCase());
+      if (!matchesSearch) return false;
+
+      for (const [key, active] of Object.entries(selectedFilters)) {
+        if (active && !kost.lifestyle[key]) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === 'price-asc') {
+      return [...list].sort((a, b) => a.baseRent - b.baseRent);
+    }
+    if (sortBy === 'rating-desc') {
+      const avg = (k) =>
+        k.reviews.length
+          ? k.reviews.reduce((s, r) => s + r.rating, 0) / k.reviews.length
+          : 0;
+      return [...list].sort((a, b) => avg(b) - avg(a));
+    }
+    return list;
+  }, [kosts, onlyReady, selectedGender, priceRange, sortBy, searchQuery, selectedFilters]);
+
+  const comparedKosts = useMemo(
+    () => kosts.filter((k) => compareIds.includes(k.id)),
+    [kosts, compareIds]
+  );
+
+  const favoriteKosts = useMemo(
+    () => kosts.filter((k) => favoriteIds.includes(k.id)),
+    [kosts, favoriteIds]
+  );
+
+  const detailKost = useMemo(
+    () => kosts.find((k) => k.id === detailKostId) || null,
+    [kosts, detailKostId]
+  );
+
+  const customerSurveyCount = useMemo(() => {
+    if (!user) return surveys.length;
+    return surveys.filter(
+      (s) =>
+        s.applicantEmail === user.email ||
+        s.applicantName.toLowerCase() === user.name.toLowerCase()
+    ).length;
+  }, [surveys, user]);
+
+  function handleOpenAuth(mode = 'login', role = 'seeker', notice = '') {
+    setAuthModalState({ open: true, mode, role, notice });
+  }
+
+  async function handleLoginAccount({ email, password }) {
+    if (apiOnline) {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, message: data.message };
+      setUser(data.user);
+      setToken(data.token || '');
+      if (data.user.role === 'owner' && authModalState.notice) setActiveTab('owner');
+      if (data.user.role === 'admin') setActiveTab('admin');
+      return { ok: true };
+    }
+
+    const found = INITIAL_USERS.find(
+      (u) => u.email.toLowerCase() === email && u.password === password
+    );
+    if (!found) {
+      return { ok: false, message: 'Email atau kata sandi salah.' };
+    }
+    setUser(found);
+    if (found.role === 'owner' && authModalState.notice) setActiveTab('owner');
+    return { ok: true };
+  }
+
+  async function handleRegisterAccount({ name, email, password, role, whatsapp }) {
+    if (apiOnline) {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password, role, whatsapp }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, message: data.message };
+      setUser(data.user);
+      setToken(data.token || '');
+      if (data.user.role === 'owner') setActiveTab('owner');
+      refreshAllFromApi();
+      return { ok: true };
+    }
+
+    const newUser = { id: `usr-${Date.now()}`, name, email, role, whatsapp };
+    setUser(newUser);
+    if (role === 'owner') setActiveTab('owner');
+    return { ok: true };
+  }
+
+  function handleLogout() {
+    setUser(null);
+    setToken('');
+    if (activeTab === 'owner' || activeTab === 'admin') {
+      setActiveTab('explore');
+    }
+  }
+
+  function handleOpenOwnerDashboard() {
+    if (user?.role === 'owner') {
+      setActiveTab('owner');
+      return;
+    }
+    handleOpenAuth(
+      'login',
+      'owner',
+      'Masuk atau buat akun sebagai Pemilik Kost untuk membuka Dashboard Pengelola.'
+    );
+  }
+
+  function handleToggleFilter(filterId) {
+    setSelectedFilters((prev) => ({ ...prev, [filterId]: !prev[filterId] }));
+  }
+
+  function handleResetFilters() {
+    setSelectedFilters({});
+    setSelectedGender('Semua');
+    setPriceRange('all');
+    setSortBy('default');
+    setOnlyReady(false);
+    setSearchQuery('');
+  }
+
+  function handleToggleCompare(kostId) {
+    setCompareIds((prev) => {
+      if (prev.includes(kostId)) return prev.filter((id) => id !== kostId);
+      if (prev.length >= 3) return [...prev.slice(1), kostId];
+      return [...prev, kostId];
+    });
+  }
+
+  function handleToggleFavorite(kostId) {
+    setFavoriteIds((prev) =>
+      prev.includes(kostId) ? prev.filter((id) => id !== kostId) : [...prev, kostId]
+    );
+  }
+
+  async function handleSubmitSurvey(payload) {
+    if (apiOnline) {
+      const res = await fetch('/api/surveys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setSurveys((prev) => [created, ...prev]);
+        refreshAllFromApi();
+        return;
+      }
+    }
+    setSurveys((prev) => [{ id: `srv-${Date.now()}`, ...payload, status: 'Menunggu' }, ...prev]);
+  }
+
+  async function handleRespondSurvey(surveyId, nextStatus) {
+    if (apiOnline) {
+      await fetch(`/api/surveys/${surveyId}`, {
+        method: 'PATCH',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      refreshAllFromApi();
+    }
+    setSurveys((prev) =>
+      prev.map((s) => (s.id === surveyId ? { ...s, status: nextStatus } : s))
+    );
+  }
+
+  async function handleToggleRoomStatus(kostId) {
+    const target = kosts.find((k) => k.id === kostId);
+    if (!target) return;
+    const nextStatus = target.status === 'READY' ? 'FILLED' : 'READY';
+    const nextRooms = nextStatus === 'READY' ? Math.max(1, target.availableRooms) : 0;
+
+    if (apiOnline) {
+      await fetch(`/api/kosts/${kostId}`, {
+        method: 'PATCH',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ status: nextStatus, availableRooms: nextRooms }),
+      });
+    }
+
+    setKosts((prev) =>
+      prev.map((k) =>
+        k.id === kostId ? { ...k, status: nextStatus, availableRooms: nextRooms } : k
+      )
+    );
+  }
+
+  async function handleUpdateKostDetails(kostId, updates) {
+    if (apiOnline) {
+      await fetch(`/api/kosts/${kostId}`, {
+        method: 'PATCH',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(updates),
+      });
+    }
+    setKosts((prev) =>
+      prev.map((k) => (k.id === kostId ? { ...k, ...updates } : k))
+    );
+  }
+
+  async function handleAddKost(newKostData) {
+    if (apiOnline) {
+      const res = await fetch('/api/kosts', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(newKostData),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setKosts((prev) => [created, ...prev]);
+        refreshAllFromApi();
+        return;
+      }
+    }
+
+    const newKost = {
+      id: `kost-${Date.now()}`,
+      status: newKostData.availableRooms > 0 ? 'READY' : 'FILLED',
+      ownerId: user?.id || 'usr-owner-1',
+      image:
+        'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80',
+      extraElectronicsFee: 50000,
+      powerWatt: newKostData.lifestyle.listrikInclude ? '900 VA (Include)' : '1300 VA (Token)',
+      rules: ['Aturan disesuaikan dengan preferensi gaya hidup kost'],
+      facilities: ['WiFi', 'Kamar Mandi Dalam', 'Dapur Bersama'],
+      reviews: [],
+      ...newKostData,
+    };
+    setKosts((prev) => [newKost, ...prev]);
+  }
+
+  async function handleVerifyTenant(kostId, tenantName) {
+    if (apiOnline) {
+      await fetch('/api/verified-tenants', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ kostId, tenantName }),
+      });
+    }
+    setVerifiedTenants((prev) => ({ ...prev, [`${kostId}:${tenantName}`]: true }));
+  }
+
+  async function handleSubmitReview(kostId, review) {
+    if (apiOnline) {
+      const res = await fetch(`/api/kosts/${kostId}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(review),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setKosts((prev) =>
+          prev.map((k) =>
+            k.id === kostId ? { ...k, reviews: [created, ...k.reviews] } : k
+          )
+        );
+        refreshAllFromApi();
+        return;
+      }
+    }
+
+    const newReview = {
+      id: `rev-${Date.now()}`,
+      verified: true,
+      date: 'Hari ini',
+      ...review,
+    };
+    setKosts((prev) =>
+      prev.map((k) =>
+        k.id === kostId ? { ...k, reviews: [newReview, ...k.reviews] } : k
+      )
+    );
+  }
+
+  async function handleTogglePartnerVerified(kostId, nextVerified) {
+    await handleUpdateKostDetails(kostId, { partnerVerified: nextVerified });
+  }
+
+  async function handleAddFaq(faq) {
+    if (apiOnline) {
+      const res = await fetch('/api/faqs', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(faq),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setFaqs((prev) => [...prev, created]);
+        refreshAllFromApi();
+        return;
+      }
+    }
+    setFaqs((prev) => [...prev, { id: `faq-${Date.now()}`, ...faq }]);
+  }
+
+  async function handleDeleteFaq(faqId) {
+    if (apiOnline) {
+      await fetch(`/api/faqs/${faqId}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      refreshAllFromApi();
+    }
+    setFaqs((prev) => prev.filter((f) => f.id !== faqId));
+  }
+
+  return (
+    <div className="relative min-h-screen overflow-x-hidden bg-gradient-to-br from-[#ede9fe] via-[#e9d5ff]/85 to-[#ddd6fe]">
+      {/* Dekorasi gelombang ungu lembut di latar belakang */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full bg-purple-400/25 blur-3xl" />
+        <div className="absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-violet-400/25 blur-3xl" />
+        <div className="absolute -bottom-32 left-1/3 h-96 w-96 rounded-full bg-fuchsia-300/20 blur-3xl" />
+      </div>
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        compareCount={compareIds.length}
+        favoriteCount={favoriteIds.length}
+        surveyCount={customerSurveyCount}
+        user={user}
+        onOpenAuth={(mode) => handleOpenAuth(mode)}
+        onOpenMatcher={() => setMatcherOpen(true)}
+        onOpenOwnerDashboard={handleOpenOwnerDashboard}
+        onLogout={handleLogout}
+      />
+
+      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+        {activeTab === 'explore' && (
+          <div className="space-y-6">
+            {/* Split Hero Banner dengan Carousel & Search */}
+            <HeroBanner
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              totalKosts={kosts.length}
+            />
+
+            {/* Quick Lifestyle Pill Bar */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
+                  !Object.values(selectedFilters).some(Boolean)
+                    ? 'bg-[#5B21B6] text-white shadow-xs'
+                    : 'border border-purple-200 bg-[#faf5ff]/85 text-slate-700 hover:bg-purple-100/70'
+                }`}
+              >
+                Semua
+              </button>
+              {LIFESTYLE_FILTERS.map((f) => {
+                const active = Boolean(selectedFilters[f.id]);
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => handleToggleFilter(f.id)}
+                    className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      active
+                        ? 'bg-[#5B21B6] text-white shadow-xs'
+                        : 'border border-purple-200 bg-[#faf5ff]/85 text-slate-700 hover:border-purple-400 hover:text-[#5B21B6]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Filter + Grid Listing */}
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-3">
+                <FilterSidebar
+                  selectedFilters={selectedFilters}
+                  onToggleFilter={handleToggleFilter}
+                  selectedGender={selectedGender}
+                  onSelectGender={setSelectedGender}
+                  priceRange={priceRange}
+                  onSelectPriceRange={setPriceRange}
+                  onlyReady={onlyReady}
+                  onToggleReady={() => setOnlyReady((v) => !v)}
+                  onReset={handleResetFilters}
+                />
+              </div>
+
+              <div className="lg:col-span-9">
+                <div className="mb-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-700">
+                      Menampilkan{' '}
+                      <span className="font-bold text-[#5B21B6]">
+                        {filteredKosts.length}
+                      </span>{' '}
+                      kost sesuai pencarian
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          apiOnline
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-white/80 text-slate-500'
+                        }`}
+                      >
+                        {apiOnline ? '● Database MySQL Aktif' : '○ Mode Simulasi Lokal'}
+                      </span>
+                      <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                      >
+                        <option value="default">Urutkan: Terbaru</option>
+                        <option value="price-asc">Harga Terendah</option>
+                        <option value="rating-desc">Rating Tertinggi</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Active Filter Chips */}
+                  {(onlyReady ||
+                    selectedGender !== 'Semua' ||
+                    priceRange !== 'all' ||
+                    Object.values(selectedFilters).some(Boolean)) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {onlyReady && (
+                        <button
+                          onClick={() => setOnlyReady(false)}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs hover:bg-emerald-50"
+                        >
+                          Hanya READY <X className="h-3 w-3" />
+                        </button>
+                      )}
+                      {selectedGender !== 'Semua' && (
+                        <button
+                          onClick={() => setSelectedGender('Semua')}
+                          className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] shadow-2xs hover:bg-orange-50"
+                        >
+                          {selectedGender} <X className="h-3 w-3" />
+                        </button>
+                      )}
+                      {priceRange !== 'all' && (
+                        <button
+                          onClick={() => setPriceRange('all')}
+                          className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] shadow-2xs hover:bg-orange-50"
+                        >
+                          Filter Harga <X className="h-3 w-3" />
+                        </button>
+                      )}
+                      {LIFESTYLE_FILTERS.filter((f) => selectedFilters[f.id]).map((f) => (
+                        <button
+                          key={f.id}
+                          onClick={() => handleToggleFilter(f.id)}
+                          className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] shadow-2xs hover:bg-orange-50"
+                        >
+                          {f.label} <X className="h-3 w-3" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {filteredKosts.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+                    <p className="font-bold text-[#5B21B6]">
+                      Tidak ada kost yang cocok dengan kombinasi filter ini.
+                    </p>
+                    <button
+                      onClick={handleResetFilters}
+                      className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+                    >
+                      Reset Semua Filter
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {filteredKosts.map((kost) => (
+                      <KostCard
+                        key={kost.id}
+                        kost={kost}
+                        isCompared={compareIds.includes(kost.id)}
+                        isFavorite={favoriteIds.includes(kost.id)}
+                        onToggleCompare={handleToggleCompare}
+                        onToggleFavorite={handleToggleFavorite}
+                        onSelectDetail={(k) => setDetailKostId(k.id)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Bagian Peta Lokasi Kost */}
+            <KostMapSection
+              kosts={filteredKosts.length > 0 ? filteredKosts : kosts}
+              onSelectDetail={(k) => setDetailKostId(k.id)}
+            />
+          </div>
+        )}
+
+        {activeTab === 'map' && (
+          <KostMapSection
+            kosts={kosts}
+            fullPage
+            onSelectDetail={(k) => setDetailKostId(k.id)}
+          />
+        )}
+
+        {activeTab === 'favorites' && (
+          <FavoritesView
+            favoriteKosts={favoriteKosts}
+            compareIds={compareIds}
+            favoriteIds={favoriteIds}
+            onToggleCompare={handleToggleCompare}
+            onToggleFavorite={handleToggleFavorite}
+            onSelectDetail={(k) => setDetailKostId(k.id)}
+            onGoExplore={() => setActiveTab('explore')}
+          />
+        )}
+
+        {activeTab === 'compare' && (
+          <CompareView
+            comparedKosts={comparedKosts}
+            onRemoveCompare={handleToggleCompare}
+            onSelectDetail={(k) => setDetailKostId(k.id)}
+            onGoExplore={() => setActiveTab('explore')}
+          />
+        )}
+
+        {activeTab === 'surveys' && (
+          <CustomerSurveysView
+            surveys={surveys}
+            user={user}
+            onCancelSurvey={(surveyId) => handleRespondSurvey(surveyId, 'Dibatalkan')}
+            onGoExplore={() => setActiveTab('explore')}
+          />
+        )}
+
+        {activeTab === 'owner' && user?.role === 'owner' && (
+          <OwnerDashboard
+            kosts={kosts.filter((k) => !k.ownerId || k.ownerId === user.id)}
+            surveys={surveys.filter((s) =>
+              kosts
+                .filter((k) => !k.ownerId || k.ownerId === user.id)
+                .some((k) => k.id === s.kostId)
+            )}
+            user={user}
+            onToggleRoomStatus={handleToggleRoomStatus}
+            onUpdateKostDetails={handleUpdateKostDetails}
+            onAddKost={handleAddKost}
+            onRespondSurvey={handleRespondSurvey}
+            verifiedTenants={verifiedTenants}
+            onVerifyTenant={handleVerifyTenant}
+          />
+        )}
+
+        {activeTab === 'admin' && user?.role === 'admin' && (
+          <AdminDashboard
+            kosts={kosts}
+            surveys={surveys}
+            faqs={faqs}
+            metrics={adminMetrics}
+            onTogglePartnerVerified={handleTogglePartnerVerified}
+            onAddFaq={handleAddFaq}
+            onDeleteFaq={handleDeleteFaq}
+          />
+        )}
+      </main>
+
+      <KostDetailModal
+        kost={detailKost}
+        onClose={() => setDetailKostId(null)}
+        onSubmitSurvey={handleSubmitSurvey}
+        verifiedTenants={verifiedTenants}
+        onSubmitReview={handleSubmitReview}
+        user={user}
+      />
+
+      <AuthModal
+        key={`${authModalState.open}-${authModalState.mode}-${authModalState.role}`}
+        open={authModalState.open}
+        initialMode={authModalState.mode}
+        initialRole={authModalState.role}
+        notice={authModalState.notice}
+        onClose={() => setAuthModalState((prev) => ({ ...prev, open: false }))}
+        onLoginAccount={handleLoginAccount}
+        onRegisterAccount={handleRegisterAccount}
+      />
+
+      <LifestyleMatcherModal
+        open={matcherOpen}
+        onClose={() => setMatcherOpen(false)}
+        kosts={kosts}
+        onSelectDetail={(k) => setDetailKostId(k.id)}
+      />
+
+      <ChatbotWidget
+        kosts={kosts}
+        faqs={faqs}
+        onSelectKost={(k) => setDetailKostId(k.id)}
+      />
+
+      {/* Floating Compare Bar */}
+      {activeTab === 'explore' && comparedKosts.length > 0 && (
+        <div className="fixed bottom-5 left-5 z-30 flex max-w-[calc(100vw-180px)] flex-wrap items-center gap-2 rounded-2xl border border-purple-200 bg-white/95 px-4 py-2.5 shadow-xl backdrop-blur">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+            <GitCompare className="h-4 w-4 text-[#5B21B6]" />
+            <span className="hidden sm:inline">
+              {comparedKosts.map((k) => k.name).join(' vs ')}
+            </span>
+            <span className="sm:hidden">{comparedKosts.length}/3 Kost dipilih</span>
+          </div>
+          <button
+            onClick={() => setActiveTab('compare')}
+            className="rounded-xl bg-[#5B21B6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#4C1D95]"
+          >
+            Bandingkan ({comparedKosts.length}/3)
+          </button>
+        </div>
+      )}
+      {/* Footer */}
+      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 text-xs text-purple-100">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
+              <Home className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="text-sm font-extrabold text-white">KostMatch</span>
+              <p className="text-[11px] text-purple-200">
+                Teman Terbaik Mencari Kost Sesuai Gaya Hidup
+              </p>
+            </div>
+          </div>
+          <p className="text-purple-200">© 2026 KostMatch • Semua hak dilindungi</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,638 @@
+import { useState } from 'react';
+import {
+  Building2,
+  CalendarCheck,
+  ShieldCheck,
+  Star,
+  Check,
+  X,
+  UserCheck,
+  PlusCircle,
+} from 'lucide-react';
+import { LIFESTYLE_FILTERS, formatRupiah } from '../data/mockKosts';
+
+export default function OwnerDashboard({
+  kosts,
+  surveys,
+  user,
+  onToggleRoomStatus,
+  onUpdateKostDetails,
+  onAddKost,
+  onRespondSurvey,
+  verifiedTenants,
+  onVerifyTenant,
+}) {
+  const [tenantNameInput, setTenantNameInput] = useState('');
+  const [selectedKostId, setSelectedKostId] = useState(kosts[0]?.id || '');
+
+  // Form Tambah Kost Baru (SKPL-F08)
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newArea, setNewArea] = useState('');
+  const [newGender, setNewGender] = useState('Campur');
+  const [newBaseRent, setNewBaseRent] = useState(1000000);
+  const [newElectricity, setNewElectricity] = useState(100000);
+  const [newWater, setNewWater] = useState(25000);
+  const [newCleaning, setNewCleaning] = useState(25000);
+  const [newDeposit, setNewDeposit] = useState(300000);
+  const [newRooms, setNewRooms] = useState(4);
+  const [newImage, setNewImage] = useState(
+    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80'
+  );
+  const [newWhatsapp, setNewWhatsapp] = useState(user?.whatsapp || '081234567890');
+  const [newLifestyle, setNewLifestyle] = useState({
+    petFriendly: false,
+    bebasJamMalam: true,
+    lingkunganHening: true,
+    dapurBersama: true,
+    parkirMobilMotor: true,
+    listrikInclude: false,
+  });
+
+  const totalRooms = kosts.reduce((sum, k) => sum + k.totalRooms, 0);
+  const readyRooms = kosts.reduce(
+    (sum, k) => sum + (k.status === 'READY' ? k.availableRooms : 0),
+    0
+  );
+  const pendingSurveys = surveys.filter((s) => s.status === 'Menunggu').length;
+  const totalReviews = kosts.reduce((sum, k) => sum + k.reviews.length, 0);
+
+  function handleVerifySubmit(e) {
+    e.preventDefault();
+    if (!tenantNameInput.trim() || !selectedKostId) return;
+    onVerifyTenant(selectedKostId, tenantNameInput.trim());
+    setTenantNameInput('');
+  }
+
+  function handleCreateKost(e) {
+    e.preventDefault();
+    if (!newName.trim() || !newArea.trim()) return;
+    onAddKost({
+      name: newName.trim(),
+      area: newArea.trim(),
+      gender: newGender,
+      baseRent: Number(newBaseRent) || 0,
+      electricityEst: newLifestyle.listrikInclude ? 0 : Number(newElectricity) || 0,
+      waterFee: Number(newWater) || 0,
+      cleaningFee: Number(newCleaning) || 0,
+      deposit: Number(newDeposit) || 0,
+      availableRooms: Number(newRooms) || 1,
+      totalRooms: Number(newRooms) || 1,
+      image: newImage.trim(),
+      ownerName: user?.name || 'Pemilik Kost',
+      whatsapp: newWhatsapp.trim() || '081234567890',
+      lifestyle: newLifestyle,
+    });
+    setNewName('');
+    setNewArea('');
+    setShowAddForm(false);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-extrabold text-[#5B21B6]">
+            Dashboard Pengelola & Pemilik Kost
+          </h2>
+          <p className="text-sm text-slate-500">
+            Kelola ketersediaan kamar (READY/FILLED), transparansi biaya tambahan, jadwal
+            survey, dan pengesahan penyewa sah.
+          </p>
+        </div>
+
+        <button
+          onClick={() => setShowAddForm((v) => !v)}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#5B21B6] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#4C1D95]"
+        >
+          <PlusCircle className="h-4 w-4" />
+          {showAddForm ? 'Tutup Form' : 'Tambah Kost Baru'}
+        </button>
+      </div>
+
+      {/* Form Tambah Listing Kost Baru */}
+      {showAddForm && (
+        <form
+          onSubmit={handleCreateKost}
+          className="space-y-4 rounded-2xl border border-[#5B21B6]/20 bg-white p-5 shadow-sm"
+        >
+          <h3 className="text-base font-bold text-[#5B21B6]">
+            Tambah Listing Kost Baru
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="text-xs font-semibold text-slate-700">
+              Nama Kost
+              <input
+                type="text"
+                required
+                placeholder="Misal: Kost Melati Kampus"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Lokasi / Jarak dari Kampus
+              <input
+                type="text"
+                required
+                placeholder="Misal: Jl. Merdeka (400m dari Kampus)"
+                value={newArea}
+                onChange={(e) => setNewArea(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Kategori Penghuni
+              <select
+                value={newGender}
+                onChange={(e) => setNewGender(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              >
+                <option value="Campur">Campur</option>
+                <option value="Putri">Putri</option>
+                <option value="Putra">Putra</option>
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Nomor WhatsApp Pemilik
+              <input
+                type="tel"
+                required
+                value={newWhatsapp}
+                onChange={(e) => setNewWhatsapp(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Sewa Pokok / bln (Rp)
+              <input
+                type="number"
+                step="50000"
+                value={newBaseRent}
+                onChange={(e) => setNewBaseRent(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Jumlah Kamar Ready
+              <input
+                type="number"
+                min="1"
+                value={newRooms}
+                onChange={(e) => setNewRooms(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Est. Listrik / bln (Rp)
+              <input
+                type="number"
+                step="10000"
+                disabled={newLifestyle.listrikInclude}
+                value={newLifestyle.listrikInclude ? 0 : newElectricity}
+                onChange={(e) => setNewElectricity(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Biaya Air / bln (Rp)
+              <input
+                type="number"
+                step="5000"
+                value={newWater}
+                onChange={(e) => setNewWater(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Kebersihan & Deposit (Rp)
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  title="Kebersihan"
+                  value={newCleaning}
+                  onChange={(e) => setNewCleaning(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm"
+                />
+                <input
+                  type="number"
+                  title="Deposit"
+                  value={newDeposit}
+                  onChange={(e) => setNewDeposit(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm"
+                />
+              </div>
+            </label>
+            <label className="text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
+              URL Foto Kamar (opsional)
+              <input
+                type="url"
+                placeholder="https://images.unsplash.com/..."
+                value={newImage}
+                onChange={(e) => setNewImage(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-bold text-slate-600">
+              Tag Gaya Hidup Kost:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {LIFESTYLE_FILTERS.map((f) => (
+                <label
+                  key={f.id}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(newLifestyle[f.id])}
+                    onChange={() =>
+                      setNewLifestyle((prev) => ({
+                        ...prev,
+                        [f.id]: !prev[f.id],
+                      }))
+                    }
+                    className="accent-emerald-600"
+                  />
+                  {f.label}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+          >
+            Simpan & Publikasikan Kost
+          </button>
+        </form>
+      )}
+
+      {/* KPI Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Total Kapasitas Kamar</span>
+            <Building2 className="h-4 w-4 text-[#5B21B6]" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-[#5B21B6]">{totalRooms}</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Kamar READY</span>
+            <Check className="h-4 w-4 text-emerald-600" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-emerald-600">{readyRooms}</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Survey Menunggu</span>
+            <CalendarCheck className="h-4 w-4 text-amber-500" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-amber-600">{pendingSurveys}</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between text-slate-500">
+            <span className="text-xs font-semibold">Ulasan Terverifikasi</span>
+            <Star className="h-4 w-4 text-amber-400" />
+          </div>
+          <p className="mt-2 text-2xl font-extrabold text-[#5B21B6]">{totalReviews}</p>
+        </div>
+      </div>
+
+      {/* Tabel 1: Permintaan Jadwal Survey Onsite */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-base font-bold text-[#5B21B6]">
+          Permintaan Jadwal Survey Onsite
+        </h3>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[600px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">
+                <th className="py-2.5">Calon Penghuni</th>
+                <th className="py-2.5">Kost Tujuan</th>
+                <th className="py-2.5">Jadwal</th>
+                <th className="py-2.5">Status</th>
+                <th className="py-2.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {surveys.map((srv) => (
+                <tr key={srv.id}>
+                  <td className="py-3 font-semibold text-slate-800">
+                    {srv.applicantName}
+                    <p className="text-xs font-normal text-slate-400">{srv.notes}</p>
+                  </td>
+                  <td className="py-3 text-slate-600">{srv.kostName}</td>
+                  <td className="py-3 text-slate-600">
+                    {srv.date} • {srv.time}
+                  </td>
+                  <td className="py-3">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        srv.status === 'Disetujui'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : srv.status === 'Ditolak'
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {srv.status}
+                    </span>
+                  </td>
+                  <td className="py-3 text-right">
+                    {srv.status === 'Menunggu' ? (
+                      <div className="inline-flex gap-2">
+                        <button
+                          onClick={() => onRespondSurvey(srv.id, 'Disetujui')}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Setujui
+                        </button>
+                        <button
+                          onClick={() => onRespondSurvey(srv.id, 'Ditolak')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                        >
+                          <X className="h-3.5 w-3.5" /> Tolak
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">Selesai diproses</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Tabel 2: Kelola Status Kamar & Semua Biaya Tambahan */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-base font-bold text-[#5B21B6]">
+          Kelola Ketersediaan Kamar (READY / FILLED) & Rincian Biaya Tambahan
+        </h3>
+        <div className="mt-4 space-y-4">
+          {kosts.map((kost) => (
+            <div
+              key={kost.id}
+              className="rounded-xl border border-slate-200 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-bold text-[#5B21B6]">{kost.name}</p>
+                  <p className="text-xs text-slate-500">
+                    Total Estimasi Bulanan:{' '}
+                    <strong className="text-emerald-600">
+                      {formatRupiah(
+                        kost.baseRent +
+                          kost.electricityEst +
+                          (kost.waterFee || 0) +
+                          kost.cleaningFee
+                      )}
+                    </strong>
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => onToggleRoomStatus(kost.id)}
+                  className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                    kost.status === 'READY'
+                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      : 'bg-slate-700 text-white hover:bg-slate-800'
+                  }`}
+                >
+                  Status: {kost.status} (Klik untuk ubah)
+                </button>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Sewa Pokok
+                  <input
+                    type="number"
+                    step="50000"
+                    value={kost.baseRent}
+                    onChange={(e) =>
+                      onUpdateKostDetails(kost.id, {
+                        baseRent: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold"
+                  />
+                </label>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Est. Listrik
+                  <input
+                    type="number"
+                    step="10000"
+                    value={kost.electricityEst}
+                    onChange={(e) =>
+                      onUpdateKostDetails(kost.id, {
+                        electricityEst: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold"
+                  />
+                </label>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Biaya Air
+                  <input
+                    type="number"
+                    step="5000"
+                    value={kost.waterFee || 0}
+                    onChange={(e) =>
+                      onUpdateKostDetails(kost.id, {
+                        waterFee: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold"
+                  />
+                </label>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Kebersihan
+                  <input
+                    type="number"
+                    step="5000"
+                    value={kost.cleaningFee}
+                    onChange={(e) =>
+                      onUpdateKostDetails(kost.id, {
+                        cleaningFee: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold"
+                  />
+                </label>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Deposit Awal
+                  <input
+                    type="number"
+                    step="50000"
+                    value={kost.deposit}
+                    onChange={(e) =>
+                      onUpdateKostDetails(kost.id, {
+                        deposit: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold"
+                  />
+                </label>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Kamar Ready
+                  <input
+                    type="number"
+                    min="0"
+                    value={kost.availableRooms}
+                    onChange={(e) => {
+                      const count = Math.max(0, Number(e.target.value) || 0);
+                      onUpdateKostDetails(kost.id, {
+                        availableRooms: count,
+                        status: count > 0 ? 'READY' : 'FILLED',
+                      });
+                    }}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
+                <span className="mr-1 text-[11px] font-bold text-slate-500">
+                  Aturan Gaya Hidup:
+                </span>
+                {LIFESTYLE_FILTERS.map((f) => {
+                  const active = Boolean(kost.lifestyle?.[f.id]);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateKostDetails(kost.id, {
+                          lifestyle: {
+                            ...kost.lifestyle,
+                            [f.id]: !active,
+                          },
+                        })
+                      }
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        active
+                          ? 'border-orange-400 bg-orange-50 text-[#5B21B6]'
+                          : 'border-slate-200 bg-white text-slate-400 hover:text-slate-600'
+                      }`}
+                    >
+                      {active ? '✓ ' : '+ '}
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 grid gap-2.5 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Daftar Fasilitas (pisahkan dengan koma)
+                  <input
+                    type="text"
+                    defaultValue={(kost.facilities || []).join(', ')}
+                    onBlur={(e) => {
+                      const list = e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      if (list.length > 0) {
+                        onUpdateKostDetails(kost.id, { facilities: list });
+                      }
+                    }}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Aturan Rumah Kost (pisahkan dengan koma)
+                  <input
+                    type="text"
+                    defaultValue={(kost.rules || []).join(', ')}
+                    onBlur={(e) => {
+                      const list = e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      if (list.length > 0) {
+                        onUpdateKostDetails(kost.id, { rules: list });
+                      }
+                    }}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pengesahan Status Penyewa Sah (SKPL-F08 & SKPL-F09) */}
+      <section className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-5 w-5 text-emerald-600" />
+          <h3 className="text-base font-bold text-[#5B21B6]">
+            Pengesahan Status Penyewa Sah (Buka Akses Verified Review)
+          </h3>
+        </div>
+        <p className="mt-1 text-xs text-slate-600">
+          Setelah pembayaran sewa/DP selesai langsung di luar sistem, sahkan nama akun
+          penyewa agar mereka dapat menulis Ulasan Terverifikasi.
+        </p>
+
+        <form onSubmit={handleVerifySubmit} className="mt-4 flex flex-wrap gap-3">
+          <select
+            value={selectedKostId}
+            onChange={(e) => setSelectedKostId(e.target.value)}
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            {kosts.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            required
+            placeholder="Nama akun penyewa (sesuai Login)"
+            value={tenantNameInput}
+            onChange={(e) => setTenantNameInput(e.target.value)}
+            className="min-w-56 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700"
+          >
+            <UserCheck className="h-4 w-4" />
+            Sahkan Penyewa
+          </button>
+        </form>
+
+        {Object.keys(verifiedTenants).length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {Object.keys(verifiedTenants).map((key) => {
+              const [kId, name] = key.split(':');
+              const kName = kosts.find((k) => k.id === kId)?.name || kId;
+              return (
+                <span
+                  key={key}
+                  className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-emerald-800 shadow-xs"
+                >
+                  ✓ {name} — {kName}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

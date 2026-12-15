@@ -1,0 +1,547 @@
+import express from 'express';
+import cors from 'cors';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { initDatabase, pool } from './db.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distDir = path.resolve(__dirname, '../dist');
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+const JWT_SECRET = process.env.JWT_SECRET || 'kostmatch-dev-secret-2026';
+
+app.use(cors());
+app.use(express.json());
+
+function signUserToken(user) {
+  return jwt.sign(
+    { id: user.id, email: user.email, role: user.role, name: user.name },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+}
+
+function optionalAuth(req, _res, next) {
+  const header = req.headers.authorization || '';
+  if (header.startsWith('Bearer ')) {
+    try {
+      req.user = jwt.verify(header.slice(7), JWT_SECRET);
+    } catch {
+      req.user = null;
+    }
+  }
+  next();
+}
+
+function requireAuth(req, res, next) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    return res.status(401).json({ ok: false, message: 'Autentikasi diperlukan. Silakan masuk terlebih dahulu.' });
+  }
+  try {
+    req.user = jwt.verify(header.slice(7), JWT_SECRET);
+    next();
+  } catch {
+    return res.status(401).json({ ok: false, message: 'Sesi login tidak valid atau kedaluwarsa.' });
+  }
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        ok: false,
+        message: 'Akses ditolak: peran akun tidak memiliki izin untuk aksi ini.',
+      });
+    }
+    next();
+  };
+}
+
+async function mapKostRow(row) {
+  const [reviewRows] = await pool.query(
+    'SELECT * FROM reviews WHERE kost_id = ? ORDER BY created_at DESC',
+    [row.id]
+  );
+
+  const reviews = reviewRows.map((r) => ({
+    id: r.id,
+    author: r.author,
+    verified: Boolean(r.verified),
+    rating: Number(r.rating),
+    quietness: Number(r.quietness),
+    cleanliness: Number(r.cleanliness),
+    security: Number(r.security),
+    ownerResponse: Number(r.owner_response),
+    comment: r.comment,
+    date: r.date,
+  }));
+
+  return {
+    id: row.id,
+    name: row.name,
+    area: row.area,
+    gender: row.gender,
+    status: row.status,
+    availableRooms: row.available_rooms,
+    totalRooms: row.total_rooms,
+    ownerId: row.owner_id,
+    ownerName: row.owner_name,
+    whatsapp: row.whatsapp,
+    image: row.image,
+    baseRent: row.base_rent,
+    electricityEst: row.electricity_est,
+    waterFee: row.water_fee,
+    cleaningFee: row.cleaning_fee,
+    deposit: row.deposit,
+    extraElectronicsFee: row.extra_electronics_fee,
+    powerWatt: row.power_watt,
+    lifestyle: JSON.parse(row.lifestyle_json),
+    rules: JSON.parse(row.rules_json),
+    facilities: JSON.parse(row.facilities_json),
+    lat: Number(row.lat ?? 5.2015),
+    lng: Number(row.lng ?? 97.0635),
+    partnerVerified: Boolean(row.partner_verified),
+    reviews,
+  };
+}
+
+// Health check
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, engine: 'mysql2 (XAMPP)', database: 'kostmatch_db', bcryptSaltRounds: 10 });
+});
+
+// SKPL-F01: Auth Register & Login (Bcrypt salt rounds = 10 + JWT)
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { name, email, password, role, whatsapp } = req.body;
+    if (!name || !email || !password || password.length < 6) {
+      return res
+        .status(400)
+        .json({ ok: false, message: 'Nama, email, dan kata sandi (min. 6 karakter) wajib diisi.' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const [existing] = await pool.execute('SELECT id FROM users WHERE email = ?', [normalizedEmail]);
+    if (existing.length > 0) {
+      return res
+        .status(409)
+        .json({ ok: false, message: 'Email ini sudah terdaftar. Silakan masuk.' });
+    }
+
+    const validRole = role === 'owner' ? 'owner' : 'seeker';
+    const id = `usr-${Date.now()}`;
+    const passwordHash = bcrypt.hashSync(password, 10);
+
+    await pool.execute(
+      'INSERT INTO users (id, name, email, password_hash, role, whatsapp) VALUES (?, ?, ?, ?, ?, ?)',
+      [id, name.trim(), normalizedEmail, passwordHash, validRole, whatsapp || '']
+    );
+
+    const user = { id, name: name.trim(), email: normalizedEmail, role: validRole, whatsapp: whatsapp || '' };
+    const token = signUserToken(user);
+
+    res.status(201).json({ ok: true, token, user });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const [rows] = await pool.execute('SELECT * FROM users WHERE email = ?', [normalizedEmail]);
+    const row = rows[0];
+
+    if (!row || !bcrypt.compareSync(String(password || ''), row.password_hash)) {
+      return res.status(401).json({
+        ok: false,
+        message: 'Email atau kata sandi salah. Belum punya akun? Klik tab Buat Akun Baru.',
+      });
+    }
+
+    const user = {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      whatsapp: row.whatsapp,
+    };
+    const token = signUserToken(user);
+
+    res.json({ ok: true, token, user });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// Kosts (D2)
+app.get('/api/kosts', async (_req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM kosts ORDER BY created_at DESC');
+    const mapped = await Promise.all(rows.map(mapKostRow));
+    res.json(mapped);
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, res) => {
+  try {
+    const k = req.body;
+    const id = `kost-${Date.now()}`;
+    const status = Number(k.availableRooms) > 0 ? 'READY' : 'FILLED';
+
+    await pool.execute(
+      `INSERT INTO kosts (
+        id, name, area, gender, status, available_rooms, total_rooms, owner_id,
+        owner_name, whatsapp, image, base_rent, electricity_est, water_fee,
+        cleaning_fee, deposit, extra_electronics_fee, power_watt,
+        lifestyle_json, rules_json, facilities_json, lat, lng, partner_verified
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        k.name,
+        k.area,
+        k.gender || 'Campur',
+        status,
+        Number(k.availableRooms) || 1,
+        Number(k.totalRooms) || 1,
+        req.user.id,
+        k.ownerName || req.user.name,
+        k.whatsapp || '081234567890',
+        k.image ||
+          'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80',
+        Number(k.baseRent) || 0,
+        Number(k.electricityEst) || 0,
+        Number(k.waterFee) || 0,
+        Number(k.cleaningFee) || 0,
+        Number(k.deposit) || 0,
+        Number(k.extraElectronicsFee) || 50000,
+        k.lifestyle?.listrikInclude ? '900 VA (Include)' : '1300 VA (Token)',
+        JSON.stringify(k.lifestyle || {}),
+        JSON.stringify(k.rules || ['Aturan disesuaikan dengan preferensi gaya hidup kost']),
+        JSON.stringify(k.facilities || ['WiFi', 'Kamar Mandi Dalam', 'Dapur Bersama']),
+        Number(k.lat) || 5.2015,
+        Number(k.lng) || 97.0635,
+        0,
+      ]
+    );
+
+    const [createdRows] = await pool.execute('SELECT * FROM kosts WHERE id = ?', [id]);
+    res.status(201).json(await mapKostRow(createdRows[0]));
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.patch('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [existingRows] = await pool.execute('SELECT * FROM kosts WHERE id = ?', [id]);
+    if (existingRows.length === 0) {
+      return res.status(404).json({ ok: false, message: 'Kost tidak ditemukan' });
+    }
+
+    const existing = existingRows[0];
+    if (req.user.role === 'owner' && existing.owner_id !== req.user.id) {
+      return res.status(403).json({
+        ok: false,
+        message: 'Anda hanya dapat mengelola properti kost milik akun Anda sendiri.',
+      });
+    }
+
+    const u = req.body;
+    const partnerVerifiedVal =
+      req.user.role === 'admin' && typeof u.partnerVerified === 'boolean'
+        ? u.partnerVerified
+          ? 1
+          : 0
+        : null;
+
+    await pool.execute(
+      `UPDATE kosts SET
+        status = COALESCE(?, status),
+        available_rooms = COALESCE(?, available_rooms),
+        base_rent = COALESCE(?, base_rent),
+        electricity_est = COALESCE(?, electricity_est),
+        water_fee = COALESCE(?, water_fee),
+        cleaning_fee = COALESCE(?, cleaning_fee),
+        deposit = COALESCE(?, deposit),
+        lifestyle_json = COALESCE(?, lifestyle_json),
+        rules_json = COALESCE(?, rules_json),
+        facilities_json = COALESCE(?, facilities_json),
+        lat = COALESCE(?, lat),
+        lng = COALESCE(?, lng),
+        partner_verified = COALESCE(?, partner_verified)
+      WHERE id = ?`,
+      [
+        u.status ?? null,
+        u.availableRooms ?? null,
+        u.baseRent ?? null,
+        u.electricityEst ?? null,
+        u.waterFee ?? null,
+        u.cleaningFee ?? null,
+        u.deposit ?? null,
+        u.lifestyle ? JSON.stringify(u.lifestyle) : null,
+        Array.isArray(u.rules) ? JSON.stringify(u.rules) : null,
+        Array.isArray(u.facilities) ? JSON.stringify(u.facilities) : null,
+        typeof u.lat === 'number' ? u.lat : null,
+        typeof u.lng === 'number' ? u.lng : null,
+        partnerVerifiedVal,
+        id,
+      ]
+    );
+
+    const [updatedRows] = await pool.execute('SELECT * FROM kosts WHERE id = ?', [id]);
+    res.json(await mapKostRow(updatedRows[0]));
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// Surveys (D3)
+app.get('/api/surveys', async (_req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM surveys ORDER BY created_at DESC');
+    res.json(
+      rows.map((s) => ({
+        id: s.id,
+        kostId: s.kost_id,
+        kostName: s.kost_name,
+        applicantName: s.applicant_name,
+        applicantEmail: s.applicant_email,
+        date: s.date,
+        time: s.time,
+        notes: s.notes,
+        status: s.status,
+      }))
+    );
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.post('/api/surveys', optionalAuth, async (req, res) => {
+  try {
+    const { kostId, kostName, applicantName, applicantEmail, date, time, notes } = req.body;
+    const id = `srv-${Date.now()}`;
+    await pool.execute(
+      `INSERT INTO surveys (id, kost_id, kost_name, applicant_name, applicant_email, date, time, notes, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu')`,
+      [id, kostId, kostName, applicantName, applicantEmail || req.user?.email || '', date, time, notes || '']
+    );
+
+    res.status(201).json({
+      id,
+      kostId,
+      kostName,
+      applicantName,
+      applicantEmail: applicantEmail || req.user?.email || '',
+      date,
+      time,
+      notes: notes || '',
+      status: 'Menunggu',
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.patch('/api/surveys/:id', optionalAuth, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    if (status === 'Disetujui' || status === 'Ditolak') {
+      if (!req.user || !['owner', 'admin'].includes(req.user.role)) {
+        return res.status(403).json({
+          ok: false,
+          message: 'Hanya Pemilik Kost yang dapat menyetujui atau menolak jadwal survey.',
+        });
+      }
+    }
+    await pool.execute('UPDATE surveys SET status = ? WHERE id = ?', [status, id]);
+    res.json({ ok: true, id, status });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// Verified Tenants & Reviews (D4)
+app.get('/api/verified-tenants', async (_req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM verified_tenants');
+    const map = {};
+    for (const r of rows) {
+      map[`${r.kost_id}:${r.tenant_name}`] = true;
+    }
+    res.json(map);
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.post('/api/verified-tenants', requireAuth, requireRole('owner', 'admin'), async (req, res) => {
+  try {
+    const { kostId, tenantName } = req.body;
+    await pool.execute(
+      'INSERT IGNORE INTO verified_tenants (kost_id, tenant_name) VALUES (?, ?)',
+      [kostId, tenantName]
+    );
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.post('/api/kosts/:id/reviews', async (req, res) => {
+  try {
+    const { id: kostId } = req.params;
+    const { author, rating, quietness, cleanliness, security, ownerResponse, comment } = req.body;
+
+    const [vtRows] = await pool.execute(
+      'SELECT 1 FROM verified_tenants WHERE kost_id = ? AND tenant_name = ?',
+      [kostId, author]
+    );
+
+    if (vtRows.length === 0) {
+      return res.status(403).json({
+        ok: false,
+        message: 'Hanya penyewa yang disahkan pemilik yang dapat mengirim ulasan.',
+      });
+    }
+
+    const revId = `rev-${Date.now()}`;
+    const dateStr = new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    await pool.execute(
+      `INSERT INTO reviews (
+        id, kost_id, author, verified, rating, quietness, cleanliness,
+        security, owner_response, comment, date
+      ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        revId,
+        kostId,
+        author,
+        Number(rating),
+        Number(quietness),
+        Number(cleanliness),
+        Number(security || 5),
+        Number(ownerResponse || 5),
+        comment,
+        dateStr,
+      ]
+    );
+
+    res.status(201).json({
+      id: revId,
+      author,
+      verified: true,
+      rating: Number(rating),
+      quietness: Number(quietness),
+      cleanliness: Number(cleanliness),
+      security: Number(security || 5),
+      ownerResponse: Number(ownerResponse || 5),
+      comment,
+      date: dateStr,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// Master Data FAQ Basis Pengetahuan Bot (D5) & Admin Metrics
+app.get('/api/faqs', async (_req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM bot_faqs ORDER BY created_at ASC');
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.post('/api/faqs', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    const { keyword, question, answer } = req.body;
+    const id = `faq-${Date.now()}`;
+    await pool.execute(
+      'INSERT INTO bot_faqs (id, keyword, question, answer) VALUES (?, ?, ?, ?)',
+      [id, keyword, question, answer]
+    );
+    res.status(201).json({ id, keyword, question, answer });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.delete('/api/faqs/:id', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    await pool.execute('DELETE FROM bot_faqs WHERE id = ?', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+app.get('/api/admin/metrics', async (_req, res) => {
+  try {
+    const [[{ c: usersCount }]] = await pool.query('SELECT COUNT(*) AS c FROM users');
+    const [[{ c: ownersCount }]] = await pool.query(
+      "SELECT COUNT(*) AS c FROM users WHERE role = 'owner'"
+    );
+    const [[{ c: seekersCount }]] = await pool.query(
+      "SELECT COUNT(*) AS c FROM users WHERE role = 'seeker'"
+    );
+    const [[{ c: kostsCount }]] = await pool.query('SELECT COUNT(*) AS c FROM kosts');
+    const [[{ c: surveysCount }]] = await pool.query('SELECT COUNT(*) AS c FROM surveys');
+    const [[{ c: approvedSurveys }]] = await pool.query(
+      "SELECT COUNT(*) AS c FROM surveys WHERE status = 'Disetujui'"
+    );
+    const [[{ c: reviewsCount }]] = await pool.query('SELECT COUNT(*) AS c FROM reviews');
+    const [[{ c: faqsCount }]] = await pool.query('SELECT COUNT(*) AS c FROM bot_faqs');
+
+    res.json({
+      usersCount,
+      ownersCount,
+      seekersCount,
+      kostsCount,
+      surveysCount,
+      approvedSurveys,
+      reviewsCount,
+      faqsCount,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
+// Sajikan hasil build React (dist/) dalam 1 server yang sama untuk hosting (Render/Railway/VPS)
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      return res.sendFile(path.join(distDir, 'index.html'));
+    }
+    next();
+  });
+}
+
+initDatabase()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`KostMatch API (MySQL XAMPP) running at http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Gagal terhubung ke MySQL XAMPP:', err.message);
+    process.exit(1);
+  });
