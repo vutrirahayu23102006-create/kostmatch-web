@@ -89,26 +89,53 @@ export default function OwnerDashboard({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-extrabold text-[#5B21B6]">
-            Dashboard Pengelola & Pemilik Kost
-          </h2>
-          <p className="text-sm text-slate-500">
-            Kelola ketersediaan kamar (READY/FILLED), transparansi biaya tambahan, jadwal
-            survey, dan pengesahan penyewa sah.
-          </p>
+    <div className="grid gap-6 lg:grid-cols-12">
+      {/* Sidebar Ungu Gelap (sesuai referensi Dashboard Pemilik) */}
+      <aside className="rounded-3xl bg-gradient-to-b from-[#3B0764] to-[#5B21B6] p-5 text-white shadow-md lg:col-span-3">
+        <div className="flex items-center gap-2.5 border-b border-white/15 pb-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
+            <Building2 className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-extrabold">Panel Pemilik</p>
+            <p className="text-[11px] text-purple-200">{user?.name || 'Pemilik Kost'}</p>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-1.5 text-xs font-semibold">
+          <div className="rounded-xl bg-white/15 px-3 py-2.5 text-white">
+            ● Ringkasan &amp; Statistik
+          </div>
+          <div className="rounded-xl px-3 py-2 text-purple-200">
+            • Kelola Kamar ({kosts.length} Kost)
+          </div>
+          <div className="rounded-xl px-3 py-2 text-purple-200">
+            • Jadwal Survey ({pendingSurveys} Menunggu)
+          </div>
+          <div className="rounded-xl px-3 py-2 text-purple-200">
+            • Pengesahan Penyewa Sah
+          </div>
         </div>
 
         <button
           onClick={() => setShowAddForm((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#5B21B6] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#4C1D95]"
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-[#5B21B6] shadow-xs transition hover:bg-purple-50"
         >
           <PlusCircle className="h-4 w-4" />
-          {showAddForm ? 'Tutup Form' : 'Tambah Kost Baru'}
+          {showAddForm ? 'Tutup Form Tambah' : 'Tambah Kost Baru'}
         </button>
-      </div>
+      </aside>
+
+      <div className="space-y-6 lg:col-span-9">
+        <div>
+          <h2 className="text-2xl font-extrabold text-[#5B21B6]">
+            Dashboard Pengelola &amp; Pemilik Kost
+          </h2>
+          <p className="text-sm text-slate-600">
+            Kelola ketersediaan kamar (READY/FILLED), transparansi biaya tambahan, jadwal
+            survey, dan pengesahan penyewa sah.
+          </p>
+        </div>
 
       {/* Form Tambah Listing Kost Baru */}
       {showAddForm && (
@@ -633,6 +660,7 @@ export default function OwnerDashboard({
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

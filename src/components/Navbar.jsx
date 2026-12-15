@@ -43,7 +43,7 @@ export default function Navbar({
           </div>
         </button>
 
-        <nav className="flex items-center gap-1 sm:gap-2">
+        <nav className="hidden items-center gap-1 sm:flex sm:gap-2">
           <button
             onClick={() => setActiveTab('explore')}
             className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${

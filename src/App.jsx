@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, GitCompare, Home } from 'lucide-react';
+import { X, GitCompare, Home, MapPin, Heart, CalendarClock, User } from 'lucide-react';
 import { INITIAL_KOSTS, INITIAL_SURVEYS, INITIAL_USERS, LIFESTYLE_FILTERS } from './data/mockKosts';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
@@ -752,6 +752,10 @@ export default function App() {
 
       <KostDetailModal
         kost={detailKost}
+        isFavorite={detailKost ? favoriteIds.includes(detailKost.id) : false}
+        isCompared={detailKost ? compareIds.includes(detailKost.id) : false}
+        onToggleFavorite={handleToggleFavorite}
+        onToggleCompare={handleToggleCompare}
         onClose={() => setDetailKostId(null)}
         onSubmitSurvey={handleSubmitSurvey}
         verifiedTenants={verifiedTenants}
@@ -785,24 +789,22 @@ export default function App() {
 
       {/* Floating Compare Bar */}
       {activeTab === 'explore' && comparedKosts.length > 0 && (
-        <div className="fixed bottom-5 left-5 z-30 flex max-w-[calc(100vw-180px)] flex-wrap items-center gap-2 rounded-2xl border border-purple-200 bg-white/95 px-4 py-2.5 shadow-xl backdrop-blur">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+        <div className="fixed bottom-20 left-3 z-30 flex items-center gap-2 rounded-2xl border border-purple-200 bg-white/95 px-3 py-2 shadow-xl backdrop-blur sm:bottom-5 sm:left-5 sm:px-4 sm:py-2.5">
+          <div className="hidden items-center gap-1.5 text-xs font-bold text-slate-700 sm:flex">
             <GitCompare className="h-4 w-4 text-[#5B21B6]" />
-            <span className="hidden sm:inline">
-              {comparedKosts.map((k) => k.name).join(' vs ')}
-            </span>
-            <span className="sm:hidden">{comparedKosts.length}/3 Kost dipilih</span>
+            <span>{comparedKosts.map((k) => k.name).join(' vs ')}</span>
           </div>
           <button
             onClick={() => setActiveTab('compare')}
-            className="rounded-xl bg-[#5B21B6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#4C1D95]"
+            className="flex items-center gap-1.5 rounded-xl bg-[#5B21B6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#4C1D95]"
           >
+            <GitCompare className="h-3.5 w-3.5 sm:hidden" />
             Bandingkan ({comparedKosts.length}/3)
           </button>
         </div>
       )}
       {/* Footer */}
-      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 text-xs text-purple-100">
+      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 pb-24 text-xs text-purple-100 sm:pb-7">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
@@ -818,6 +820,62 @@ export default function App() {
           <p className="text-purple-200">© 2026 KostMatch • Semua hak dilindungi</p>
         </div>
       </footer>
+
+      {/* Mobile Bottom Navigation Bar (untuk tampilan HP) */}
+      <nav className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-5 border-t border-purple-200 bg-[#faf5ff]/95 px-1 py-1.5 backdrop-blur-md sm:hidden">
+        <button
+          type="button"
+          onClick={() => setActiveTab('explore')}
+          className={`flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold ${
+            activeTab === 'explore' ? 'text-[#5B21B6]' : 'text-slate-500'
+          }`}
+        >
+          <Home className="h-4 w-4" />
+          Beranda
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('map')}
+          className={`flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold ${
+            activeTab === 'map' ? 'text-[#5B21B6]' : 'text-slate-500'
+          }`}
+        >
+          <MapPin className="h-4 w-4" />
+          Peta
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('favorites')}
+          className={`flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold ${
+            activeTab === 'favorites' ? 'text-[#5B21B6]' : 'text-slate-500'
+          }`}
+        >
+          <Heart className="h-4 w-4" />
+          Favorit
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('surveys')}
+          className={`flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold ${
+            activeTab === 'surveys' ? 'text-[#5B21B6]' : 'text-slate-500'
+          }`}
+        >
+          <CalendarClock className="h-4 w-4" />
+          Survey
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            user
+              ? setActiveTab(user.role === 'owner' ? 'owner' : user.role === 'admin' ? 'admin' : 'explore')
+              : handleOpenAuth('login')
+          }
+          className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold text-slate-500"
+        >
+          <User className="h-4 w-4" />
+          {user ? 'Akun' : 'Masuk'}
+        </button>
+      </nav>
     </div>
   );
 }

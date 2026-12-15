@@ -10,17 +10,25 @@ import {
   MessageCircle,
   Calculator,
   Lock,
+  Heart,
+  GitCompare,
+  ExternalLink,
 } from 'lucide-react';
-import { formatRupiah, normalizeWhatsAppNumber } from '../data/mockKosts';
+import { LIFESTYLE_FILTERS, formatRupiah, normalizeWhatsAppNumber } from '../data/mockKosts';
 
 export default function KostDetailModal({
   kost,
+  isFavorite,
+  isCompared,
+  onToggleFavorite,
+  onToggleCompare,
   onClose,
   onSubmitSurvey,
   verifiedTenants,
   onSubmitReview,
   user,
 }) {
+  const [detailTab, setDetailTab] = useState('deskripsi'); // deskripsi | fasilitas | lokasi | ulasan
   const [includeDeposit, setIncludeDeposit] = useState(true);
   const [extraElectronicsCount, setExtraElectronicsCount] = useState(0);
 
@@ -48,14 +56,23 @@ export default function KostDetailModal({
   const isVerifiedForThisKost =
     Boolean(user) && Boolean(verifiedTenants[`${kost.id}:${user.name}`]);
 
-  // SKPL-F03: Kalkulator Estimasi Biaya Total (sewa + listrik + air + kebersihan + elektronik + deposit)
   const waterFee = kost.waterFee || 0;
   const extraElecTotal = extraElectronicsCount * kost.extraElectronicsFee;
   const monthlyRecurring =
     kost.baseRent + kost.electricityEst + waterFee + kost.cleaningFee + extraElecTotal;
   const firstMonthTotal = monthlyRecurring + (includeDeposit ? kost.deposit : 0);
 
-  // SKPL-F05: Link WhatsApp otomatis (08xx -> 628xx) + Pilihan Pertanyaan
+  const avgRating =
+    kost.reviews.length > 0
+      ? (kost.reviews.reduce((acc, r) => acc + r.rating, 0) / kost.reviews.length).toFixed(1)
+      : 'Baru';
+
+  const lat = Number(kost.lat || 5.2015);
+  const lng = Number(kost.lng || 97.0635);
+  const delta = 0.006;
+  const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${(lng - delta).toFixed(4)}%2C${(lat - delta).toFixed(4)}%2C${(lng + delta).toFixed(4)}%2C${(lat + delta).toFixed(4)}&layer=mapnik&marker=${lat}%2C${lng}`;
+  const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+
   const waTopics = [
     {
       id: 'availability',
@@ -124,12 +141,12 @@ export default function KostDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6">
-      <div className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
+      <div className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-purple-200 bg-[#faf5ff] shadow-2xl">
         {/* Header Sticky */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-6 py-4 backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-purple-200/80 bg-[#faf5ff]/95 px-6 py-4 backdrop-blur">
           <div>
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-extrabold text-[#5B21B6]">{kost.name}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-extrabold text-slate-900">{kost.name}</h2>
               <span
                 className={`rounded-full px-3 py-0.5 text-xs font-bold ${
                   kost.status === 'READY'
@@ -141,207 +158,313 @@ export default function KostDetailModal({
                   ? `READY • ${kost.availableRooms} Kamar Tersisa`
                   : 'FILLED'}
               </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-amber-600 shadow-2xs">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                {avgRating} ({kost.reviews.length} ulasan)
+              </span>
             </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-              <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+              <MapPin className="h-3.5 w-3.5 text-[#5B21B6]" />
               <span>{kost.area} • Pemilik: {kost.ownerName}</span>
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  `${kost.name} ${kost.area}`
-                )}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-bold text-[#5B21B6] hover:underline"
-              >
-                (Lihat di Google Maps)
-              </a>
             </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100"
+            className="rounded-full bg-white p-2 text-slate-500 shadow-2xs transition hover:bg-purple-100"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="grid gap-6 p-6 lg:grid-cols-12">
-          {/* Kolom Kiri */}
-          <div className="space-y-6 lg:col-span-7">
+          {/* Kolom Kiri: Foto & Tab Konten */}
+          <div className="space-y-4 lg:col-span-7">
             <img
               src={kost.image}
               alt={kost.name}
-              className="h-64 w-full rounded-2xl object-cover"
+              className="h-64 w-full rounded-2xl object-cover shadow-xs"
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 p-4">
-                <h3 className="text-sm font-bold text-[#5B21B6]">Fasilitas Utama</h3>
-                <ul className="mt-2.5 space-y-1.5">
-                  {kost.facilities.map((fac) => (
-                    <li key={fac} className="flex items-center gap-2 text-xs text-slate-700">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
-                      {fac}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 p-4">
-                <h3 className="text-sm font-bold text-[#5B21B6]">Aturan Gaya Hidup</h3>
-                <ul className="mt-2.5 space-y-1.5">
-                  {kost.rules.map((rule) => (
-                    <li key={rule} className="flex items-start gap-2 text-xs text-slate-700">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#5B21B6]" />
-                      {rule}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {/* Tab Switcher (Deskripsi, Fasilitas, Lokasi, Ulasan) */}
+            <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-purple-200 bg-white p-1.5">
+              {[
+                { id: 'deskripsi', label: 'Deskripsi' },
+                { id: 'fasilitas', label: 'Fasilitas' },
+                { id: 'lokasi', label: 'Lokasi' },
+                { id: 'ulasan', label: `Ulasan (${kost.reviews.length})` },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setDetailTab(t.id)}
+                  className={`rounded-xl py-2 text-xs font-bold transition ${
+                    detailTab === t.id
+                      ? 'bg-[#5B21B6] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-purple-50'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
-            {/* SKPL-F09: Ulasan Terverifikasi */}
-            <div className="rounded-2xl border border-slate-200 p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-2 text-base font-bold text-[#5B21B6]">
-                  <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                  Ulasan Terverifikasi ({kost.reviews.length})
-                </h3>
-                <span className="text-xs font-medium text-slate-500">
-                  Hanya penyewa sah oleh pemilik
-                </span>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                {kost.reviews.map((rev) => (
-                  <div
-                    key={rev.id}
-                    className="rounded-xl border border-slate-100 bg-slate-50 p-3.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-800">{rev.author}</span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          <ShieldCheck className="h-3 w-3" />
-                          Verified Tenant
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1 text-xs font-bold text-amber-600">
-                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                        {rev.rating} • Hening {rev.quietness}/5 • Bersih {rev.cleanliness}/5 •
-                        Keamanan {rev.security || 5}/5 • Respon {rev.ownerResponse || 5}/5
-                      </div>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                      {rev.comment}
-                    </p>
-                    <p className="mt-1 text-[10px] text-slate-400">{rev.date}</p>
-                  </div>
-                ))}
-              </div>
-
-              {isVerifiedForThisKost ? (
-                <form
-                  onSubmit={handleReviewSubmit}
-                  className="mt-4 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4"
-                >
-                  <p className="text-xs font-bold text-emerald-900">
-                    Akunmu telah disahkan pemilik! Tulis ulasan jujurmu:
+            {detailTab === 'deskripsi' && (
+              <div className="space-y-4 rounded-2xl border border-purple-200/80 bg-white p-5">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Tentang Kost</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                    {kost.name} ({kost.gender}) berlokasi di {kost.area}. Dikelola
+                    langsung oleh {kost.ownerName} dengan daya listrik {kost.powerWatt}.
+                    Cocok untuk mahasiswa/pekerja yang mengutamakan transparansi biaya
+                    dan kesesuaian gaya hidup.
                   </p>
-                  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
-                    <label>
-                      Umum
-                      <input
-                        type="number"
-                        min="1"
-                        max="5"
-                        value={reviewRating}
-                        onChange={(e) => setReviewRating(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      Keheningan
-                      <input
-                        type="number"
-                        min="1"
-                        max="5"
-                        value={reviewQuietness}
-                        onChange={(e) => setReviewQuietness(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      Kebersihan
-                      <input
-                        type="number"
-                        min="1"
-                        max="5"
-                        value={reviewCleanliness}
-                        onChange={(e) => setReviewCleanliness(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      Keamanan
-                      <input
-                        type="number"
-                        min="1"
-                        max="5"
-                        value={reviewSecurity}
-                        onChange={(e) => setReviewSecurity(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
-                      />
-                    </label>
-                    <label>
-                      Respon Pemilik
-                      <input
-                        type="number"
-                        min="1"
-                        max="5"
-                        value={reviewOwnerResponse}
-                        onChange={(e) => setReviewOwnerResponse(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
-                      />
-                    </label>
+                </div>
+                <div className="border-t border-slate-100 pt-3">
+                  <h3 className="text-sm font-bold text-slate-900">Aturan Gaya Hidup</h3>
+                  <ul className="mt-2 space-y-1.5">
+                    {kost.rules.map((rule) => (
+                      <li key={rule} className="flex items-start gap-2 text-xs text-slate-700">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#5B21B6]" />
+                        {rule}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {detailTab === 'fasilitas' && (
+              <div className="space-y-4 rounded-2xl border border-purple-200/80 bg-white p-5">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Fasilitas Utama</h3>
+                  <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                    {kost.facilities.map((fac) => (
+                      <div
+                        key={fac}
+                        className="flex items-center gap-2 rounded-xl bg-purple-50/60 px-3 py-2 text-xs font-medium text-slate-700"
+                      >
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                        {fac}
+                      </div>
+                    ))}
                   </div>
-                  <textarea
-                    rows="2"
-                    placeholder="Bagikan pengalaman tinggalmu di kost ini..."
-                    value={reviewComment}
-                    onChange={(e) => setReviewComment(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                </div>
+
+                <div className="border-t border-slate-100 pt-3">
+                  <h3 className="text-sm font-bold text-slate-900">Tag Gaya Hidup</h3>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {LIFESTYLE_FILTERS.filter((f) => kost.lifestyle?.[f.id]).map((f) => (
+                      <span
+                        key={f.id}
+                        className="rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-[#5B21B6]"
+                      >
+                        ✓ {f.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {detailTab === 'lokasi' && (
+              <div className="space-y-3 rounded-2xl border border-purple-200/80 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Peta Lokasi Kost</h3>
+                    <p className="text-xs text-slate-500">{kost.area}</p>
+                  </div>
+                  <a
+                    href={gmapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#5B21B6] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4C1D95]"
                   >
-                    Kirim Ulasan Terverifikasi
-                  </button>
-                </form>
-              ) : (
-                <div className="mt-4 flex items-center gap-2 rounded-xl bg-slate-100 p-3 text-xs text-slate-600">
-                  <Lock className="h-4 w-4 shrink-0 text-slate-400" />
-                  <span>
-                    Untuk mencegah ulasan palsu, hanya penyewa yang statusnya disahkan oleh
-                    pemilik di Dashboard yang dapat menulis ulasan.
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Buka Google Maps
+                  </a>
+                </div>
+                <div className="h-64 overflow-hidden rounded-2xl border border-slate-200">
+                  <iframe
+                    title={`Peta ${kost.name}`}
+                    src={osmUrl}
+                    className="h-full w-full border-0"
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+            )}
+
+            {detailTab === 'ulasan' && (
+              <div className="rounded-2xl border border-purple-200/80 bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                    <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                    Ulasan Terverifikasi ({kost.reviews.length})
+                  </h3>
+                  <span className="text-xs font-medium text-slate-500">
+                    Hanya penyewa sah oleh pemilik
                   </span>
                 </div>
-              )}
-            </div>
+
+                <div className="mt-4 space-y-3">
+                  {kost.reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-xl border border-slate-100 bg-slate-50 p-3.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-slate-800">{rev.author}</span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            <ShieldCheck className="h-3 w-3" />
+                            Verified Tenant
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-xs font-bold text-amber-600">
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                          {rev.rating} • Hening {rev.quietness}/5 • Bersih {rev.cleanliness}/5 •
+                          Keamanan {rev.security || 5}/5 • Respon {rev.ownerResponse || 5}/5
+                        </div>
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                        {rev.comment}
+                      </p>
+                      <p className="mt-1 text-[10px] text-slate-400">{rev.date}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {isVerifiedForThisKost ? (
+                  <form
+                    onSubmit={handleReviewSubmit}
+                    className="mt-4 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4"
+                  >
+                    <p className="text-xs font-bold text-emerald-900">
+                      Akunmu telah disahkan pemilik! Tulis ulasan jujurmu:
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+                      <label>
+                        Umum
+                        <input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={reviewRating}
+                          onChange={(e) => setReviewRating(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        Keheningan
+                        <input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={reviewQuietness}
+                          onChange={(e) => setReviewQuietness(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        Kebersihan
+                        <input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={reviewCleanliness}
+                          onChange={(e) => setReviewCleanliness(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        Keamanan
+                        <input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={reviewSecurity}
+                          onChange={(e) => setReviewSecurity(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                      <label>
+                        Respon Pemilik
+                        <input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={reviewOwnerResponse}
+                          onChange={(e) => setReviewOwnerResponse(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1"
+                        />
+                      </label>
+                    </div>
+                    <textarea
+                      rows="2"
+                      placeholder="Bagikan pengalaman tinggalmu di kost ini..."
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      Kirim Ulasan Terverifikasi
+                    </button>
+                  </form>
+                ) : (
+                  <div className="mt-4 flex items-center gap-2 rounded-xl bg-slate-100 p-3 text-xs text-slate-600">
+                    <Lock className="h-4 w-4 shrink-0 text-slate-400" />
+                    <span>
+                      Untuk mencegah ulasan palsu, hanya penyewa yang statusnya disahkan oleh
+                      pemilik di Dashboard yang dapat menulis ulasan.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Kolom Kanan: Kalkulator Biaya, WhatsApp CTA, & Form Survey */}
-          <div className="space-y-5 lg:col-span-5">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+          {/* Kolom Kanan: Favorit/Bandingkan, Kalkulator Biaya, WhatsApp, & Survey */}
+          <div className="space-y-4 lg:col-span-5">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onToggleFavorite?.(kost.id)}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition ${
+                  isFavorite
+                    ? 'border-rose-300 bg-rose-50 text-rose-600'
+                    : 'border-purple-200 bg-white text-slate-700 hover:bg-purple-50'
+                }`}
+              >
+                <Heart className={`h-4 w-4 ${isFavorite ? 'fill-rose-500' : ''}`} />
+                {isFavorite ? 'Tersimpan di Favorit' : 'Simpan Favorit'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onToggleCompare?.(kost.id)}
+                className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition ${
+                  isCompared
+                    ? 'border-[#5B21B6] bg-purple-100 text-[#5B21B6]'
+                    : 'border-purple-200 bg-white text-slate-700 hover:bg-purple-50'
+                }`}
+              >
+                <GitCompare className="h-4 w-4" />
+                {isCompared ? '✓ Dibandingkan' : 'Bandingkan'}
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-purple-200/80 bg-white p-5">
               <div className="flex items-center gap-2">
                 <Calculator className="h-5 w-5 text-[#5B21B6]" />
-                <h3 className="text-base font-bold text-[#5B21B6]">
+                <h3 className="text-base font-bold text-slate-900">
                   Kalkulator Estimasi Biaya Total
                 </h3>
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                Transparansi biaya wajib & opsional agar bebas biaya tersembunyi.
+                Transparansi biaya wajib &amp; opsional agar bebas biaya tersembunyi.
               </p>
 
               <div className="mt-4 space-y-2 text-sm">
@@ -364,7 +487,7 @@ export default function KostDetailModal({
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-700">
-                  <span>Kebersihan & Sampah</span>
+                  <span>Kebersihan &amp; Sampah</span>
                   <span className="font-semibold">{formatRupiah(kost.cleaningFee)}</span>
                 </div>
 
@@ -399,7 +522,7 @@ export default function KostDetailModal({
                       type="checkbox"
                       checked={includeDeposit}
                       onChange={(e) => setIncludeDeposit(e.target.checked)}
-                      className="h-4 w-4 accent-emerald-600"
+                      className="h-4 w-4 accent-[#5B21B6]"
                     />
                     Deposit Awal (bulan ke-1)
                   </span>
@@ -414,20 +537,19 @@ export default function KostDetailModal({
                     </span>
                   </div>
                   <div className="mt-1 flex items-baseline justify-between">
-                    <span className="text-sm font-bold text-[#5B21B6]">
+                    <span className="text-sm font-bold text-slate-900">
                       Total Estimasi Masuk
                     </span>
-                    <span className="text-xl font-extrabold text-emerald-600">
+                    <span className="text-xl font-extrabold text-[#EA580C]">
                       {formatRupiah(firstMonthTotal)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Pilihan Pertanyaan Cepat + Jawaban Otomatis + CTA WhatsApp */}
               <div className="mt-4 space-y-2.5 border-t border-slate-200 pt-4">
                 <p className="text-xs font-bold text-slate-700">
-                  Pilih Pertanyaan (Jawaban Instan & Kirim ke WA):
+                  Pilih Pertanyaan (Jawaban Instan &amp; Kirim ke WA):
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {waTopics.map((topic) => (
@@ -440,7 +562,7 @@ export default function KostDetailModal({
                       }}
                       className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
                         selectedWaTopic === topic.id
-                          ? 'border-[#5B21B6] bg-orange-50 text-[#5B21B6]'
+                          ? 'border-[#5B21B6] bg-purple-50 text-[#5B21B6]'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
                       }`}
                     >
@@ -470,9 +592,9 @@ export default function KostDetailModal({
 
             <form
               onSubmit={handleSurveySubmit}
-              className="rounded-2xl border border-slate-200 bg-white p-5"
+              className="rounded-2xl border border-purple-200/80 bg-white p-5"
             >
-              <h3 className="text-base font-bold text-[#5B21B6]">
+              <h3 className="text-base font-bold text-slate-900">
                 Ajukan Jadwal Survey Onsite (Gratis)
               </h3>
               <p className="mt-1 text-xs text-slate-500">

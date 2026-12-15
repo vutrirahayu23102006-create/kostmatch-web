@@ -118,7 +118,7 @@ export default function ChatbotWidget({ kosts, faqs = [], onSelectKost }) {
   }
 
   return (
-    <div className="fixed right-5 bottom-5 z-40">
+    <div className="fixed right-4 bottom-20 z-40 sm:right-5 sm:bottom-5">
       {open && (
         <div className="mb-3 flex h-[430px] w-[330px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-[360px]">
           <div className="flex items-center justify-between bg-[#5B21B6] px-4 py-3 text-white">

@@ -37,17 +37,54 @@ export default function AdminDashboard({
     setAnswer('');
   }
 
+  const verifiedCount = kosts.filter((k) => k.partnerVerified !== false).length;
+  const verifiedPercent =
+    kosts.length > 0 ? Math.round((verifiedCount / kosts.length) * 100) : 100;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-extrabold text-[#5B21B6]">
-          Dashboard Administrator Sistem
-        </h2>
-        <p className="text-sm text-slate-600">
-          Validasi kemitraan properti kost, kelola Master Data FAQ Basis Pengetahuan
-          Bot (D5), serta pantau laporan pengguna & transaksi survey.
-        </p>
-      </div>
+    <div className="grid gap-6 lg:grid-cols-12">
+      {/* Sidebar Ungu Gelap Admin (sesuai referensi Dashboard Admin) */}
+      <aside className="rounded-3xl bg-gradient-to-b from-[#3B0764] to-[#5B21B6] p-5 text-white shadow-md lg:col-span-3">
+        <div className="flex items-center gap-2.5 border-b border-white/15 pb-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-extrabold">Admin Sistem</p>
+            <p className="text-[11px] text-purple-200">DFD Level 0 Control</p>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-1.5 text-xs font-semibold">
+          <div className="rounded-xl bg-white/15 px-3 py-2.5 text-white">
+            ● Metrik &amp; Laporan
+          </div>
+          <div className="rounded-xl px-3 py-2 text-purple-200">
+            • Validasi Mitra Properti
+          </div>
+          <div className="rounded-xl px-3 py-2 text-purple-200">
+            • Master Data FAQ Bot (D5)
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-2xl bg-white/10 p-4 text-center">
+          <p className="text-2xl font-extrabold text-white">{verifiedPercent}%</p>
+          <p className="mt-0.5 text-[11px] text-purple-200">
+            Properti Kost Terverifikasi ({verifiedCount}/{kosts.length})
+          </p>
+        </div>
+      </aside>
+
+      <div className="space-y-6 lg:col-span-9">
+        <div>
+          <h2 className="text-2xl font-extrabold text-[#5B21B6]">
+            Dashboard Administrator Sistem
+          </h2>
+          <p className="text-sm text-slate-600">
+            Validasi kemitraan properti kost, kelola Master Data FAQ Basis Pengetahuan
+            Bot (D5), serta pantau laporan pengguna &amp; transaksi survey.
+          </p>
+        </div>
 
       {/* Laporan Pengguna, Transaksi Survey & Metrik Bot (DFD Level 0) */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -228,6 +265,7 @@ export default function AdminDashboard({
           ))}
         </div>
       </section>
+      </div>
     </div>
   );
 }
