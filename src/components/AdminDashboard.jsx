@@ -43,19 +43,26 @@ export default function AdminDashboard({
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      {/* Sidebar Ungu Gelap Admin (sesuai referensi Dashboard Admin) */}
-      <aside className="rounded-3xl bg-gradient-to-b from-[#3B0764] to-[#5B21B6] p-5 text-white shadow-md lg:col-span-3">
-        <div className="flex items-center gap-2.5 border-b border-white/15 pb-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
-            <ShieldCheck className="h-5 w-5" />
+      {/* Sidebar Ungu Gelap Admin (kompak di HP, sidebar penuh di laptop) */}
+      <aside className="rounded-3xl bg-gradient-to-br from-[#3B0764] to-[#5B21B6] p-4 text-white shadow-md sm:p-5 lg:col-span-3 lg:self-start">
+        <div className="flex items-center justify-between gap-3 lg:block">
+          <div className="flex items-center gap-2.5 lg:border-b lg:border-white/15 lg:pb-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-extrabold">Admin Sistem</p>
+              <p className="text-[11px] text-purple-200">DFD Level 0 Control</p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-extrabold">Admin Sistem</p>
-            <p className="text-[11px] text-purple-200">DFD Level 0 Control</p>
+
+          <div className="rounded-xl bg-white/15 px-3 py-1.5 text-center lg:hidden">
+            <p className="text-sm font-extrabold">{verifiedPercent}%</p>
+            <p className="text-[10px] text-purple-200">Mitra Sah</p>
           </div>
         </div>
 
-        <div className="mt-4 space-y-1.5 text-xs font-semibold">
+        <div className="mt-4 hidden space-y-1.5 text-xs font-semibold lg:block">
           <div className="rounded-xl bg-white/15 px-3 py-2.5 text-white">
             ● Metrik &amp; Laporan
           </div>
@@ -67,7 +74,7 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        <div className="mt-6 rounded-2xl bg-white/10 p-4 text-center">
+        <div className="mt-6 hidden rounded-2xl bg-white/10 p-4 text-center lg:block">
           <p className="text-2xl font-extrabold text-white">{verifiedPercent}%</p>
           <p className="mt-0.5 text-[11px] text-purple-200">
             Properti Kost Terverifikasi ({verifiedCount}/{kosts.length})
@@ -87,7 +94,7 @@ export default function AdminDashboard({
         </div>
 
       {/* Laporan Pengguna, Transaksi Survey & Metrik Bot (DFD Level 0) */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-semibold">Total Pengguna</span>
@@ -146,7 +153,48 @@ export default function AdminDashboard({
             Validasi Kemitraan Properti Kost
           </h3>
         </div>
-        <div className="mt-4 overflow-x-auto">
+        {/* Kartu Validasi untuk HP */}
+        <div className="mt-3 space-y-2.5 md:hidden">
+          {kosts.map((k) => {
+            const verified = k.partnerVerified !== false;
+            return (
+              <div
+                key={k.id}
+                className="flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">{k.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {k.ownerName} • {k.whatsapp}
+                    </p>
+                  </div>
+                  {verified ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      <CheckCircle2 className="h-3 w-3" /> Sah
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                      <XCircle className="h-3 w-3" /> Pending
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={() => onTogglePartnerVerified(k.id, !verified)}
+                  className={`w-full rounded-xl py-2 text-xs font-bold transition ${
+                    verified
+                      ? 'border border-slate-300 bg-white text-slate-600'
+                      : 'bg-[#5B21B6] text-white'
+                  }`}
+                >
+                  {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 hidden overflow-x-auto md:block">
           <table className="w-full min-w-[600px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">

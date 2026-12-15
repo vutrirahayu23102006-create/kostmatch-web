@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, GitCompare, Home, MapPin, Heart, CalendarClock, User } from 'lucide-react';
+import { X, GitCompare, Home, MapPin, Heart, CalendarClock, User, Sparkles } from 'lucide-react';
 import { INITIAL_KOSTS, INITIAL_SURVEYS, INITIAL_USERS, LIFESTYLE_FILTERS } from './data/mockKosts';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
@@ -72,6 +72,14 @@ export default function App() {
   const [favoriteIds, setFavoriteIds] = useState(loadStoredFavorites);
   const [detailKostId, setDetailKostId] = useState(null);
   const [matcherOpen, setMatcherOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+
+  function showToast(msg) {
+    setToastMsg(msg);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? '' : prev));
+    }, 2500);
+  }
 
   const [authModalState, setAuthModalState] = useState({
     open: false,
@@ -313,9 +321,11 @@ export default function App() {
   }
 
   function handleToggleFavorite(kostId) {
+    const exists = favoriteIds.includes(kostId);
     setFavoriteIds((prev) =>
-      prev.includes(kostId) ? prev.filter((id) => id !== kostId) : [...prev, kostId]
+      exists ? prev.filter((id) => id !== kostId) : [...prev, kostId]
     );
+    showToast(exists ? 'Dihapus dari Favorit' : '✓ Disimpan ke Kost Favorit');
   }
 
   async function handleSubmitSurvey(payload) {
@@ -347,6 +357,7 @@ export default function App() {
     setSurveys((prev) =>
       prev.map((s) => (s.id === surveyId ? { ...s, status: nextStatus } : s))
     );
+    showToast(`✓ Jadwal survey diperbarui: ${nextStatus}`);
   }
 
   async function handleToggleRoomStatus(kostId) {
@@ -423,6 +434,7 @@ export default function App() {
       });
     }
     setVerifiedTenants((prev) => ({ ...prev, [`${kostId}:${tenantName}`]: true }));
+    showToast(`✓ ${tenantName} disahkan sebagai penyewa`);
   }
 
   async function handleSubmitReview(kostId, review) {
@@ -522,6 +534,14 @@ export default function App() {
 
             {/* Quick Lifestyle Pill Bar */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setMatcherOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5B21B6] to-[#7C3AED] px-4 py-2 text-xs font-bold text-white shadow-xs lg:hidden"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Cek Kecocokan
+              </button>
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -780,6 +800,12 @@ export default function App() {
         kosts={kosts}
         onSelectDetail={(k) => setDetailKostId(k.id)}
       />
+
+      {toastMsg && (
+        <div className="fixed top-18 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900/90 px-4 py-2 text-xs font-bold text-white shadow-lg backdrop-blur">
+          {toastMsg}
+        </div>
+      )}
 
       <ChatbotWidget
         kosts={kosts}
