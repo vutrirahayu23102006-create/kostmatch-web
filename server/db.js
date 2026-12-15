@@ -73,7 +73,7 @@ export async function initDatabase() {
       owner_id VARCHAR(64) NOT NULL DEFAULT 'usr-owner-1',
       owner_name VARCHAR(120) NOT NULL,
       whatsapp VARCHAR(32) NOT NULL,
-      image TEXT NOT NULL,
+      image MEDIUMTEXT NOT NULL,
       base_rent INT NOT NULL,
       electricity_est INT NOT NULL DEFAULT 0,
       water_fee INT NOT NULL DEFAULT 0,
@@ -154,6 +154,7 @@ export async function initDatabase() {
       'ALTER TABLE kosts ADD COLUMN lat DOUBLE NOT NULL DEFAULT 5.2015 AFTER facilities_json, ADD COLUMN lng DOUBLE NOT NULL DEFAULT 97.0635 AFTER lat'
     );
   }
+  await pool.query('ALTER TABLE kosts MODIFY COLUMN image MEDIUMTEXT NOT NULL');
 
   await seedIfEmpty();
 }

@@ -9,6 +9,13 @@ const PRICE_RANGES = [
   { id: 'over1.5m', label: '> Rp 1.500.000 / bln' },
 ];
 
+const DISTANCE_RANGES = [
+  { id: 'all', label: 'Semua Jarak' },
+  { id: '400', label: '< 400 meter dari Kampus' },
+  { id: '700', label: '< 700 meter dari Kampus' },
+  { id: '1500', label: '< 1,5 km dari Kampus' },
+];
+
 export default function FilterSidebar({
   selectedFilters,
   onToggleFilter,
@@ -16,6 +23,8 @@ export default function FilterSidebar({
   onSelectGender,
   priceRange,
   onSelectPriceRange,
+  maxDistance,
+  onSelectMaxDistance,
   onlyReady,
   onToggleReady,
   onReset,
@@ -26,6 +35,7 @@ export default function FilterSidebar({
     Object.values(selectedFilters).filter(Boolean).length +
     (selectedGender !== 'Semua' ? 1 : 0) +
     (priceRange !== 'all' ? 1 : 0) +
+    (maxDistance !== 'all' ? 1 : 0) +
     (onlyReady ? 1 : 0);
 
   return (
@@ -105,6 +115,22 @@ export default function FilterSidebar({
             {PRICE_RANGES.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Jarak ke Kampus */}
+        <div>
+          <p className="mb-2 text-xs font-bold text-slate-700">Jarak ke Kampus</p>
+          <select
+            value={maxDistance}
+            onChange={(e) => onSelectMaxDistance(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-[#5B21B6] focus:outline-none"
+          >
+            {DISTANCE_RANGES.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.label}
               </option>
             ))}
           </select>

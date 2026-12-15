@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, Clock, XCircle, Ban } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Clock, XCircle, Ban, Printer } from 'lucide-react';
 
 export default function CustomerSurveysView({ surveys, user, onCancelSurvey, onGoExplore }) {
   const visibleSurveys = user
@@ -8,6 +8,43 @@ export default function CustomerSurveysView({ surveys, user, onCancelSurvey, onG
           s.applicantName.toLowerCase() === user.name.toLowerCase()
       )
     : surveys;
+
+  function handlePrintReceipt(srv) {
+    const win = window.open('', '_blank', 'width=640,height=600');
+    if (!win) return;
+    win.document.write(`
+      <html>
+        <head>
+          <title>Bukti Jadwal Survey - ${srv.kostName}</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 32px; color: #0f172a; }
+            .card { border: 2px solid #5B21B6; border-radius: 16px; padding: 24px; }
+            .badge { display: inline-block; background: #d1fae5; color: #065f46; padding: 4px 12px; border-radius: 999px; font-weight: bold; font-size: 12px; }
+            h1 { color: #5B21B6; margin-bottom: 4px; }
+            table { width: 100%; margin-top: 16px; border-collapse: collapse; }
+            td { padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+            .note { margin-top: 16px; font-size: 12px; color: #475569; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <h1>KostMatch — Bukti Jadwal Survey Onsite</h1>
+            <span class="badge">STATUS: DISETUJUI PEMILIK</span>
+            <table>
+              <tr><td><strong>Nama Kost</strong></td><td>${srv.kostName}</td></tr>
+              <tr><td><strong>Calon Penghuni</strong></td><td>${srv.applicantName}</td></tr>
+              <tr><td><strong>Tanggal & Jam</strong></td><td>${srv.date} pukul ${srv.time} WIB</td></tr>
+              <tr><td><strong>Catatan</strong></td><td>${srv.notes || '-'}</td></tr>
+              <tr><td><strong>Biaya Survey</strong></td><td>Rp 0 (Gratis / Non-Finansial)</td></tr>
+            </table>
+            <p class="note">Tunjukkan bukti ini saat tiba di lokasi kost. Pembayaran sewa/DP dilakukan langsung ke pemilik hanya jika kamar sudah cocok.</p>
+          </div>
+          <script>window.print();</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -56,10 +93,20 @@ export default function CustomerSurveysView({ surveys, user, onCancelSurvey, onG
 
               <div className="flex items-center gap-2">
                 {srv.status === 'Disetujui' && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3.5 py-1.5 text-xs font-bold text-emerald-800">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Disetujui Pemilik
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3.5 py-1.5 text-xs font-bold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Disetujui Pemilik
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintReceipt(srv)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5B21B6] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4C1D95]"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Cetak Bukti
+                    </button>
+                  </div>
                 )}
                 {srv.status === 'Menunggu' && (
                   <>

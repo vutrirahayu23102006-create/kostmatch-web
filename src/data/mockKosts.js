@@ -25,6 +25,22 @@ export function formatRupiah(amount) {
   }).format(amount);
 }
 
+export const CAMPUS_CENTER = { lat: 5.2015, lng: 97.0635 };
+
+/** Hitung jarak (meter) dari titik kampus menggunakan rumus Haversine */
+export function getDistanceMetersFromCampus(lat, lng) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(Number(lat || CAMPUS_CENTER.lat) - CAMPUS_CENTER.lat);
+  const dLng = toRad(Number(lng || CAMPUS_CENTER.lng) - CAMPUS_CENTER.lng);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(CAMPUS_CENTER.lat)) *
+      Math.cos(toRad(Number(lat || CAMPUS_CENTER.lat))) *
+      Math.sin(dLng / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
 export const INITIAL_USERS = [
   {
     id: 'usr-seeker-1',

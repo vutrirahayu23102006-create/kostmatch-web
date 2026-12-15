@@ -19,6 +19,7 @@ export default function Navbar({
   surveyCount,
   user,
   onOpenAuth,
+  onOpenProfile,
   onOpenMatcher,
   onOpenOwnerDashboard,
   onLogout,
@@ -159,12 +160,17 @@ export default function Navbar({
         <div className="flex items-center gap-2">
           {user ? (
             <div className="flex items-center gap-2">
-              <div className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 sm:flex">
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                title="Edit Profil Akun"
+                className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                <span>
-                  {user.name} ({user.role === 'owner' ? 'Pemilik' : 'Customer'})
+                <span className="max-w-28 truncate sm:max-w-none">
+                  {user.name} ({user.role === 'owner' ? 'Pemilik' : user.role === 'admin' ? 'Admin' : 'Customer'})
                 </span>
-              </div>
+              </button>
               <button
                 onClick={onLogout}
                 title="Keluar"

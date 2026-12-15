@@ -180,6 +180,47 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// Edit Profil & Ganti Password (JWT protected)
+app.patch('/api/auth/profile', requireAuth, async (req, res) => {
+  try {
+    const { name, whatsapp, newPassword } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ ok: false, message: 'Nama tidak boleh kosong.' });
+    }
+
+    if (newPassword && newPassword.length < 6) {
+      return res.status(400).json({ ok: false, message: 'Kata sandi baru minimal 6 karakter.' });
+    }
+
+    if (newPassword) {
+      const hash = bcrypt.hashSync(newPassword, 10);
+      await pool.execute(
+        'UPDATE users SET name = ?, whatsapp = ?, password_hash = ? WHERE id = ?',
+        [name.trim(), String(whatsapp || '').trim(), hash, req.user.id]
+      );
+    } else {
+      await pool.execute(
+        'UPDATE users SET name = ?, whatsapp = ? WHERE id = ?',
+        [name.trim(), String(whatsapp || '').trim(), req.user.id]
+      );
+    }
+
+    const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    const row = rows[0];
+    const updatedUser = {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      whatsapp: row.whatsapp,
+    };
+    const token = signUserToken(updatedUser);
+    res.json({ ok: true, token, user: updatedUser });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 // Kosts (D2)
 app.get('/api/kosts', async (_req, res) => {
   try {

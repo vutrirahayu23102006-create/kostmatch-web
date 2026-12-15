@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X, GitCompare, Home, MapPin, Heart, CalendarClock, User, Sparkles } from 'lucide-react';
-import { INITIAL_KOSTS, INITIAL_SURVEYS, INITIAL_USERS, LIFESTYLE_FILTERS } from './data/mockKosts';
+import { INITIAL_KOSTS, INITIAL_SURVEYS, INITIAL_USERS, LIFESTYLE_FILTERS, getDistanceMetersFromCampus } from './data/mockKosts';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
 import FilterSidebar from './components/FilterSidebar';
@@ -15,6 +15,7 @@ import AdminDashboard from './components/AdminDashboard';
 import LifestyleMatcherModal from './components/LifestyleMatcherModal';
 import ChatbotWidget from './components/ChatbotWidget';
 import AuthModal from './components/AuthModal';
+import ProfileModal from './components/ProfileModal';
 
 const STORAGE_CURRENT_USER_KEY = 'kostmatch_current_user_v1';
 const STORAGE_TOKEN_KEY = 'kostmatch_token_v1';
@@ -65,6 +66,7 @@ export default function App() {
   const [selectedFilters, setSelectedFilters] = useState({});
   const [selectedGender, setSelectedGender] = useState('Semua');
   const [priceRange, setPriceRange] = useState('all');
+  const [maxDistance, setMaxDistance] = useState('all');
   const [sortBy, setSortBy] = useState('default');
   const [onlyReady, setOnlyReady] = useState(false);
 
@@ -72,6 +74,7 @@ export default function App() {
   const [favoriteIds, setFavoriteIds] = useState(loadStoredFavorites);
   const [detailKostId, setDetailKostId] = useState(null);
   const [matcherOpen, setMatcherOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
   function showToast(msg) {
@@ -177,6 +180,11 @@ export default function App() {
       }
       if (priceRange === 'over1.5m' && kost.baseRent <= 1500000) return false;
 
+      if (maxDistance !== 'all') {
+        const dist = getDistanceMetersFromCampus(kost.lat, kost.lng);
+        if (dist > Number(maxDistance)) return false;
+      }
+
       const matchesSearch =
         !searchQuery.trim() ||
         kost.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -200,7 +208,7 @@ export default function App() {
       return [...list].sort((a, b) => avg(b) - avg(a));
     }
     return list;
-  }, [kosts, onlyReady, selectedGender, priceRange, sortBy, searchQuery, selectedFilters]);
+  }, [kosts, onlyReady, selectedGender, priceRange, maxDistance, sortBy, searchQuery, selectedFilters]);
 
   const comparedKosts = useMemo(
     () => kosts.filter((k) => compareIds.includes(k.id)),
@@ -307,9 +315,29 @@ export default function App() {
     setSelectedFilters({});
     setSelectedGender('Semua');
     setPriceRange('all');
+    setMaxDistance('all');
     setSortBy('default');
     setOnlyReady(false);
     setSearchQuery('');
+  }
+
+  async function handleSaveProfile({ name, whatsapp, newPassword }) {
+    if (apiOnline) {
+      const res = await fetch('/api/auth/profile', {
+        method: 'PATCH',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ name, whatsapp, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, message: data.message };
+      setUser(data.user);
+      if (data.token) setToken(data.token);
+      showToast('✓ Profil akun berhasil diperbarui');
+      return { ok: true };
+    }
+    setUser((prev) => (prev ? { ...prev, name, whatsapp } : prev));
+    showToast('✓ Profil akun diperbarui');
+    return { ok: true };
   }
 
   function handleToggleCompare(kostId) {
@@ -517,6 +545,7 @@ export default function App() {
         surveyCount={customerSurveyCount}
         user={user}
         onOpenAuth={(mode) => handleOpenAuth(mode)}
+        onOpenProfile={() => setProfileOpen(true)}
         onOpenMatcher={() => setMatcherOpen(true)}
         onOpenOwnerDashboard={handleOpenOwnerDashboard}
         onLogout={handleLogout}
@@ -582,6 +611,8 @@ export default function App() {
                   onSelectGender={setSelectedGender}
                   priceRange={priceRange}
                   onSelectPriceRange={setPriceRange}
+                  maxDistance={maxDistance}
+                  onSelectMaxDistance={setMaxDistance}
                   onlyReady={onlyReady}
                   onToggleReady={() => setOnlyReady((v) => !v)}
                   onReset={handleResetFilters}
@@ -792,6 +823,14 @@ export default function App() {
         onClose={() => setAuthModalState((prev) => ({ ...prev, open: false }))}
         onLoginAccount={handleLoginAccount}
         onRegisterAccount={handleRegisterAccount}
+      />
+
+      <ProfileModal
+        key={`${profileOpen}-${user?.id || ''}`}
+        open={profileOpen}
+        user={user}
+        onClose={() => setProfileOpen(false)}
+        onSaveProfile={handleSaveProfile}
       />
 
       <LifestyleMatcherModal

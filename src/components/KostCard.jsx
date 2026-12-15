@@ -6,7 +6,7 @@ import {
   BadgeCheck,
   Check,
 } from 'lucide-react';
-import { LIFESTYLE_FILTERS, formatRupiah } from '../data/mockKosts';
+import { LIFESTYLE_FILTERS, formatRupiah, getDistanceMetersFromCampus } from '../data/mockKosts';
 
 export default function KostCard({
   kost,
@@ -17,6 +17,7 @@ export default function KostCard({
   onSelectDetail,
 }) {
   const isReady = kost.status === 'READY';
+  const distanceMeters = getDistanceMetersFromCampus(kost.lat, kost.lng);
   const avgRating =
     kost.reviews.length > 0
       ? (kost.reviews.reduce((acc, r) => acc + r.rating, 0) / kost.reviews.length).toFixed(1)
@@ -96,7 +97,7 @@ export default function KostCard({
           <span className="font-bold text-slate-800">{avgRating}</span>
           <span className="text-slate-400">({kost.reviews.length} ulasan)</span>
           <span className="ml-auto text-[11px] font-semibold text-emerald-700">
-            {kost.availableRooms} kamar sisa
+            ~{distanceMeters}m • {kost.availableRooms} kamar
           </span>
         </div>
 
