@@ -17,6 +17,8 @@ export default function AuthModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
 
   // State Lupa Kata Sandi (OTP 6-digit)
   const [otpSent, setOtpSent] = useState(false);
@@ -42,6 +44,7 @@ export default function AuthModal({
         setError('Kata sandi minimal 6 karakter.');
         return;
       }
+      setSubmitting(true);
       const res = await onRegisterAccount({
         name: name.trim(),
         email: email.trim().toLowerCase(),
@@ -50,20 +53,31 @@ export default function AuthModal({
         whatsapp: whatsapp.trim(),
       });
       if (!res.ok) {
+        setSubmitting(false);
         setError(res.message);
         return;
       }
-      onClose();
+      setResetSuccess('Akun berhasil dibuat! Mengalihkan...');
+      setTimeout(() => {
+        setSubmitting(false);
+        onClose();
+      }, 900);
     } else if (view === 'login') {
+      setSubmitting(true);
       const res = await onLoginAccount({
         email: email.trim().toLowerCase(),
         password,
       });
       if (!res.ok) {
+        setSubmitting(false);
         setError(res.message);
         return;
       }
-      onClose();
+      setResetSuccess('Login berhasil! Membuka halaman...');
+      setTimeout(() => {
+        setSubmitting(false);
+        onClose();
+      }, 800);
     }
   }
 
@@ -377,41 +391,58 @@ export default function AuthModal({
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#5B21B6] py-2.5 text-sm font-bold text-white transition hover:bg-[#4C1D95]"
+              disabled={submitting}
+              className="w-full rounded-xl bg-[#5B21B6] py-2.5 text-sm font-bold text-white transition hover:bg-[#4C1D95] disabled:opacity-60"
             >
-              {view === 'register' ? 'Buat Akun & Masuk' : 'Masuk Sekarang'}
+              {submitting
+                ? 'Memproses...'
+                : view === 'register'
+                  ? 'Buat Akun & Masuk'
+                  : 'Masuk Sekarang'}
             </button>
           </form>
         )}
 
         {view === 'login' && (
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-[11px] font-bold text-slate-500">
-              Akun Demo Siap Pakai (klik untuk isi otomatis):
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => fillDemo('aulia@kostmatch.id', 'password123')}
-                className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
-              >
-                Customer (Aulia)
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('pemilik@kostmatch.id', 'password123')}
-                className="rounded-lg border border-[#5B21B6]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] hover:bg-slate-100"
-              >
-                Pemilik Kost (Ibu Sari)
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('admin@kostmatch.id', 'admin123')}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Admin Sistem
-              </button>
-            </div>
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              onClick={() => setShowDemo((v) => !v)}
+              className="w-full text-center text-[11px] font-semibold text-slate-400 hover:text-[#5B21B6]"
+            >
+              {showDemo ? 'Sembunyikan Akses Demo ▲' : 'Akses Demo Penguji (Opsional) ▾'}
+            </button>
+
+            {showDemo && (
+              <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-[11px] font-bold text-slate-500">
+                  Klik untuk isi otomatis akun uji coba:
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fillDemo('aulia@kostmatch.id', 'password123')}
+                    className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    Customer (Aulia)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fillDemo('pemilik@kostmatch.id', 'password123')}
+                    className="rounded-lg border border-[#5B21B6]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B21B6] hover:bg-slate-100"
+                  >
+                    Pemilik Kost (Ibu Sari)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fillDemo('admin@kostmatch.id', 'admin123')}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    Admin Sistem
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

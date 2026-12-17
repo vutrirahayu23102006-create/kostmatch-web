@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, GitCompare, Home, MapPin, Heart, CalendarClock, User, Sparkles } from 'lucide-react';
+import { X, GitCompare, Home, MapPin, Heart, CalendarClock, Settings, Sparkles } from 'lucide-react';
 import { INITIAL_KOSTS, INITIAL_SURVEYS, INITIAL_USERS, LIFESTYLE_FILTERS, getDistanceMetersFromCampus } from './data/mockKosts';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
@@ -271,6 +271,7 @@ export default function App() {
       if (!res.ok) return { ok: false, message: data.message };
       setUser(data.user);
       setToken(data.token || '');
+      showToast(`✓ Selamat datang kembali, ${data.user.name}!`);
       if (data.user.role === 'owner' && authModalState.notice) setActiveTab('owner');
       if (data.user.role === 'admin') setActiveTab('admin');
       return { ok: true };
@@ -283,6 +284,7 @@ export default function App() {
       return { ok: false, message: 'Email atau kata sandi salah.' };
     }
     setUser(found);
+    showToast(`✓ Selamat datang, ${found.name}!`);
     if (found.role === 'owner' && authModalState.notice) setActiveTab('owner');
     return { ok: true };
   }
@@ -298,6 +300,7 @@ export default function App() {
       if (!res.ok) return { ok: false, message: data.message };
       setUser(data.user);
       setToken(data.token || '');
+      showToast(`✓ Akun ${data.user.name} berhasil dibuat!`);
       if (data.user.role === 'owner') setActiveTab('owner');
       refreshAllFromApi();
       return { ok: true };
@@ -305,6 +308,7 @@ export default function App() {
 
     const newUser = { id: `usr-${Date.now()}`, name, email, role, whatsapp };
     setUser(newUser);
+    showToast(`✓ Akun ${name} berhasil dibuat!`);
     if (role === 'owner') setActiveTab('owner');
     return { ok: true };
   }
@@ -312,6 +316,7 @@ export default function App() {
   function handleLogout() {
     setUser(null);
     setToken('');
+    showToast('✓ Anda telah keluar dari akun');
     if (activeTab === 'owner' || activeTab === 'admin') {
       setActiveTab('explore');
     }
@@ -590,9 +595,10 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <main className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-6">
+        <div key={activeTab} className="animate-fade-up">
         {activeTab === 'explore' && (
-          <div className="space-y-6">
+          <div className="space-y-5 sm:space-y-6">
             {/* Split Hero Banner dengan Carousel & Search */}
             <HeroBanner
               searchQuery={searchQuery}
@@ -601,7 +607,7 @@ export default function App() {
             />
 
             {/* Quick Lifestyle Pill Bar */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="flex w-full items-center gap-2 overflow-x-auto pb-1">
               <button
                 type="button"
                 onClick={() => setMatcherOpen(true)}
@@ -641,8 +647,8 @@ export default function App() {
             </div>
 
             {/* Filter + Grid Listing */}
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-3">
+            <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+              <div className="min-w-0 lg:col-span-3">
                 <FilterSidebar
                   selectedFilters={selectedFilters}
                   onToggleFilter={handleToggleFilter}
@@ -658,7 +664,7 @@ export default function App() {
                 />
               </div>
 
-              <div className="lg:col-span-9">
+              <div className="min-w-0 lg:col-span-9">
                 <div className="mb-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-700 sm:text-sm">
@@ -842,6 +848,7 @@ export default function App() {
             onDeleteFaq={handleDeleteFaq}
           />
         )}
+        </div>
       </main>
 
       <KostDetailModal
@@ -987,15 +994,13 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={() =>
-            user
-              ? setActiveTab(user.role === 'owner' ? 'owner' : user.role === 'admin' ? 'admin' : 'explore')
-              : handleOpenAuth('login')
-          }
-          className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold text-slate-500"
+          onClick={() => setSettingsOpen(true)}
+          className={`flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold ${
+            settingsOpen ? 'text-[#5B21B6]' : 'text-slate-500'
+          }`}
         >
-          <User className="h-4 w-4" />
-          {user ? 'Akun' : 'Masuk'}
+          <Settings className="h-4 w-4" />
+          Pengaturan
         </button>
       </nav>
     </div>
