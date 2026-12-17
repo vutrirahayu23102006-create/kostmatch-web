@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, GitCompare, Home, MapPin, Heart, CalendarClock, Settings, Sparkles } from 'lucide-react';
+import { X, GitCompare, Home, MapPin, Building2, CalendarClock, User, Sparkles } from 'lucide-react';
 import { INITIAL_KOSTS, INITIAL_SURVEYS, INITIAL_USERS, LIFESTYLE_FILTERS, getDistanceMetersFromCampus } from './data/mockKosts';
 import Navbar from './components/Navbar';
 import HeroBanner from './components/HeroBanner';
@@ -9,6 +9,7 @@ import KostDetailModal from './components/KostDetailModal';
 import KostMapSection from './components/KostMapSection';
 import CompareView from './components/CompareView';
 import FavoritesView from './components/FavoritesView';
+import MyKostView from './components/MyKostView';
 import CustomerSurveysView from './components/CustomerSurveysView';
 import OwnerDashboard from './components/OwnerDashboard';
 import AdminDashboard from './components/AdminDashboard';
@@ -16,7 +17,6 @@ import LifestyleMatcherModal from './components/LifestyleMatcherModal';
 import ChatbotWidget from './components/ChatbotWidget';
 import AuthModal from './components/AuthModal';
 import ProfileModal from './components/ProfileModal';
-import SettingsModal from './components/SettingsModal';
 
 const STORAGE_CURRENT_USER_KEY = 'kostmatch_current_user_v1';
 const STORAGE_TOKEN_KEY = 'kostmatch_token_v1';
@@ -94,7 +94,6 @@ export default function App() {
   const [detailKostId, setDetailKostId] = useState(null);
   const [matcherOpen, setMatcherOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
   function showToast(msg) {
@@ -348,6 +347,14 @@ export default function App() {
     setSearchQuery('');
   }
 
+  const myKostCount = useMemo(() => {
+    if (!user) return 0;
+    if (user.role === 'owner') {
+      return kosts.filter((k) => !k.ownerId || k.ownerId === user.id).length;
+    }
+    return kosts.filter((k) => Boolean(verifiedTenants[`${k.id}:${user.name}`])).length;
+  }, [kosts, user, verifiedTenants]);
+
   function handleUpdateSettings(partial) {
     setSettings((prev) => {
       const next = { ...prev, ...partial };
@@ -355,13 +362,6 @@ export default function App() {
       if ('defaultGender' in partial) setSelectedGender(partial.defaultGender);
       return next;
     });
-  }
-
-  function handleResetSettings() {
-    setSettings(DEFAULT_SETTINGS);
-    setOnlyReady(false);
-    setSelectedGender('Semua');
-    showToast('✓ Pengaturan dikembalikan ke default');
   }
 
   async function handleSaveProfile({ name, whatsapp, newPassword }) {
@@ -589,7 +589,6 @@ export default function App() {
         user={user}
         onOpenAuth={(mode) => handleOpenAuth(mode)}
         onOpenProfile={() => setProfileOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
         onOpenMatcher={() => setMatcherOpen(true)}
         onOpenOwnerDashboard={handleOpenOwnerDashboard}
         onLogout={handleLogout}
@@ -801,6 +800,19 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'mykost' && (
+          <MyKostView
+            user={user}
+            kosts={kosts}
+            surveys={surveys}
+            verifiedTenants={verifiedTenants}
+            onSelectDetail={(k) => setDetailKostId(k.id)}
+            onOpenOwnerDashboard={handleOpenOwnerDashboard}
+            onOpenAuth={(mode) => handleOpenAuth(mode)}
+            onGoExplore={() => setActiveTab('explore')}
+          />
+        )}
+
         {activeTab === 'compare' && (
           <CompareView
             comparedKosts={comparedKosts}
@@ -879,20 +891,17 @@ export default function App() {
         key={`${profileOpen}-${user?.id || ''}`}
         open={profileOpen}
         user={user}
-        onClose={() => setProfileOpen(false)}
-        onSaveProfile={handleSaveProfile}
-      />
-
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        apiOnline={apiOnline}
+        favoriteCount={favoriteIds.length}
+        surveyCount={customerSurveyCount}
+        myKostCount={myKostCount}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
-        onResetSettings={handleResetSettings}
-        user={user}
-        apiOnline={apiOnline}
-        onOpenProfile={() => setProfileOpen(true)}
+        onClose={() => setProfileOpen(false)}
+        onSaveProfile={handleSaveProfile}
         onOpenAuth={(mode) => handleOpenAuth(mode)}
+        onLogout={handleLogout}
+        onNavigateTab={(tab) => setActiveTab(tab)}
       />
 
       <LifestyleMatcherModal
@@ -974,13 +983,13 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('favorites')}
+          onClick={() => setActiveTab('mykost')}
           className={`flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold ${
-            activeTab === 'favorites' ? 'text-[#5B21B6]' : 'text-slate-500'
+            activeTab === 'mykost' ? 'text-[#5B21B6]' : 'text-slate-500'
           }`}
         >
-          <Heart className="h-4 w-4" />
-          Favorit
+          <Building2 className="h-4 w-4" />
+          Kost Saya
         </button>
         <button
           type="button"
@@ -994,13 +1003,13 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={() => setSettingsOpen(true)}
+          onClick={() => setProfileOpen(true)}
           className={`flex flex-col items-center gap-0.5 py-1 text-[10px] font-bold ${
-            settingsOpen ? 'text-[#5B21B6]' : 'text-slate-500'
+            profileOpen ? 'text-[#5B21B6]' : 'text-slate-500'
           }`}
         >
-          <Settings className="h-4 w-4" />
-          Pengaturan
+          <User className="h-4 w-4" />
+          Profil
         </button>
       </nav>
     </div>

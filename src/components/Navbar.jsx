@@ -9,7 +9,7 @@ import {
   CalendarClock,
   Heart,
   Sparkles,
-  Settings,
+  Building2,
 } from 'lucide-react';
 
 export default function Navbar({
@@ -21,7 +21,6 @@ export default function Navbar({
   user,
   onOpenAuth,
   onOpenProfile,
-  onOpenSettings,
   onOpenMatcher,
   onOpenOwnerDashboard,
   onLogout,
@@ -113,6 +112,18 @@ export default function Navbar({
             )}
           </button>
 
+          <button
+            onClick={() => setActiveTab('mykost')}
+            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+              activeTab === 'mykost'
+                ? 'bg-[#5B21B6] text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Building2 className="h-4 w-4" />
+            <span className="hidden lg:inline">Kost Saya</span>
+          </button>
+
           {user?.role !== 'owner' && (
             <button
               onClick={() => setActiveTab('surveys')}
@@ -160,15 +171,6 @@ export default function Navbar({
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            title="Pengaturan"
-            className="hidden h-9 w-9 items-center justify-center rounded-xl border border-purple-200 bg-white text-slate-600 transition hover:bg-purple-50 hover:text-[#5B21B6] lg:flex"
-          >
-            <Settings className="h-4 w-4" />
-          </button>
-
           {user ? (
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
