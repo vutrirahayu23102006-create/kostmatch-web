@@ -295,8 +295,18 @@ export default function OwnerDashboard({
             <div className="text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
               <span>Galeri Foto Kamar (maks. 5 foto — Upload dari Galeri atau URL)</span>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-xl bg-[#5B21B6] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#4C1D95]">
+                  📷 Ambil Foto Kamera
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                </label>
                 <label className="cursor-pointer rounded-xl border border-[#5B21B6] bg-purple-50 px-3.5 py-2 text-xs font-bold text-[#5B21B6] hover:bg-purple-100">
-                  + Upload Foto (Bisa Banyak)
+                  + Pilih dari Galeri
                   <input
                     type="file"
                     accept="image/*"
