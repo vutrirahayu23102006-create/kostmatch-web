@@ -925,6 +925,7 @@ export default function App() {
             onToggleRoomStatus={handleToggleRoomStatus}
             onUpdateKostDetails={handleUpdateKostDetails}
             onAddKost={handleAddKost}
+            onDeleteKost={handleDeleteKost}
             onRespondSurvey={handleRespondSurvey}
             verifiedTenants={verifiedTenants}
             onVerifyTenant={handleVerifyTenant}

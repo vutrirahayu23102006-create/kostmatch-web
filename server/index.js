@@ -374,6 +374,9 @@ app.patch('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (r
           ? 1
           : 0
         : null;
+    const nextGallery =
+      Array.isArray(u.gallery) && u.gallery.length > 0 ? u.gallery.slice(0, 5) : null;
+    const nextImage = nextGallery ? nextGallery[0] : u.image ?? null;
 
     await pool.execute(
       `UPDATE kosts SET
@@ -384,6 +387,8 @@ app.patch('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (r
         water_fee = COALESCE(?, water_fee),
         cleaning_fee = COALESCE(?, cleaning_fee),
         deposit = COALESCE(?, deposit),
+        image = COALESCE(?, image),
+        gallery_json = COALESCE(?, gallery_json),
         lifestyle_json = COALESCE(?, lifestyle_json),
         rules_json = COALESCE(?, rules_json),
         facilities_json = COALESCE(?, facilities_json),
@@ -399,6 +404,8 @@ app.patch('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (r
         u.waterFee ?? null,
         u.cleaningFee ?? null,
         u.deposit ?? null,
+        nextImage,
+        nextGallery ? JSON.stringify(nextGallery) : null,
         u.lifestyle ? JSON.stringify(u.lifestyle) : null,
         Array.isArray(u.rules) ? JSON.stringify(u.rules) : null,
         Array.isArray(u.facilities) ? JSON.stringify(u.facilities) : null,

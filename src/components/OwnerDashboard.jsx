@@ -18,6 +18,7 @@ export default function OwnerDashboard({
   onToggleRoomStatus,
   onUpdateKostDetails,
   onAddKost,
+  onDeleteKost,
   onRespondSurvey,
   verifiedTenants,
   onVerifyTenant,
@@ -65,8 +66,8 @@ export default function OwnerDashboard({
     setTenantNameInput('');
   }
 
-  function handleImageUpload(e) {
-    const files = Array.from(e.target.files || []).slice(0, 5);
+  function compressFiles(fileList, onEachDataUrl) {
+    const files = Array.from(fileList || []).slice(0, 5);
     for (const file of files) {
       const reader = new FileReader();
       reader.onload = () => {
@@ -79,13 +80,33 @@ export default function OwnerDashboard({
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-          setNewGallery((prev) => [...prev, dataUrl].slice(0, 5));
+          onEachDataUrl(canvas.toDataURL('image/jpeg', 0.75));
         };
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
     }
+  }
+
+  function handleImageUpload(e) {
+    compressFiles(e.target.files, (dataUrl) => {
+      setNewGallery((prev) => [...prev, dataUrl].slice(0, 5));
+    });
+  }
+
+  function handleExistingKostPhotoAdd(kost, fileList) {
+    const current =
+      Array.isArray(kost.gallery) && kost.gallery.length > 0
+        ? kost.gallery
+        : [kost.image];
+    let updated = [...current];
+    compressFiles(fileList, (dataUrl) => {
+      updated = [...updated, dataUrl].slice(0, 5);
+      onUpdateKostDetails(kost.id, {
+        image: updated[0],
+        gallery: updated,
+      });
+    });
   }
 
   function handleAddPhotoUrl() {
@@ -736,6 +757,81 @@ export default function OwnerDashboard({
                     className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                   />
                 </label>
+              </div>
+
+              {/* Kelola Galeri Foto Kost yang Sudah Di-upload */}
+              <div className="mt-3 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-600">
+                    Foto Kost ({(kost.gallery?.length || 1)}/5) — Klik × untuk hapus atau tambah foto baru
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <label className="cursor-pointer rounded-lg bg-[#5B21B6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4C1D95]">
+                      📷 Kamera
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => handleExistingKostPhotoAdd(kost, e.target.files)}
+                        className="hidden"
+                      />
+                    </label>
+                    <label className="cursor-pointer rounded-lg border border-[#5B21B6] bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-[#5B21B6] hover:bg-purple-100">
+                      + Galeri
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => handleExistingKostPhotoAdd(kost, e.target.files)}
+                        className="hidden"
+                      />
+                    </label>
+                    {onDeleteKost && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Hapus kost "${kost.name}" secara permanen?`)) {
+                            onDeleteKost(kost.id);
+                          }
+                        }}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
+                      >
+                        Hapus Kost
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(Array.isArray(kost.gallery) && kost.gallery.length > 0
+                    ? kost.gallery
+                    : [kost.image]
+                  ).map((src, idx, arr) => (
+                    <div key={`${kost.id}-img-${idx}`} className="relative">
+                      <img
+                        src={src}
+                        alt={`${kost.name} ${idx + 1}`}
+                        className="h-14 w-20 rounded-xl border border-slate-200 object-cover"
+                      />
+                      {arr.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = arr.filter((_, i) => i !== idx);
+                            onUpdateKostDetails(kost.id, {
+                              image: next[0],
+                              gallery: next,
+                            });
+                          }}
+                          title="Hapus foto ini"
+                          className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-xs"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           ))}
