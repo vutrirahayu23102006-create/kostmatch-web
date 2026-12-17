@@ -16,6 +16,7 @@ export default function AdminDashboard({
   surveys,
   faqs,
   metrics,
+  usersList = [],
   onTogglePartnerVerified,
   onAddFaq,
   onDeleteFaq,
@@ -23,6 +24,11 @@ export default function AdminDashboard({
   const [keyword, setKeyword] = useState('');
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('owner'); // owner | all | seeker
+
+  const filteredUsers = usersList.filter(
+    (u) => userRoleFilter === 'all' || u.role === userRoleFilter
+  );
 
   function handleFaqSubmit(e) {
     e.preventDefault();
@@ -144,6 +150,112 @@ export default function AdminDashboard({
           <p className="text-[11px] text-slate-400">Basis Pengetahuan Aktif</p>
         </div>
       </div>
+
+      {/* Daftar Pemilik Kost & Pengguna Terdaftar */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#5B21B6]" />
+            <h3 className="text-base font-bold text-slate-900">
+              Daftar Pemilik Kost &amp; Pengguna ({filteredUsers.length})
+            </h3>
+          </div>
+          <div className="flex gap-1.5">
+            {[
+              { id: 'owner', label: `Pemilik (${metrics?.ownersCount ?? 0})` },
+              { id: 'seeker', label: `Pencari (${metrics?.seekersCount ?? 0})` },
+              { id: 'all', label: 'Semua' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setUserRoleFilter(tab.id)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  userRoleFilter === tab.id
+                    ? 'bg-[#5B21B6] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-purple-50'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tampilan Kartu HP */}
+        <div className="mt-3 space-y-2 md:hidden">
+          {filteredUsers.map((u) => (
+            <div
+              key={u.id}
+              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900">{u.name}</p>
+                <p className="truncate text-xs text-slate-500">{u.email}</p>
+                <p className="text-[11px] text-slate-500">
+                  WA: {u.whatsapp || '-'}
+                  {u.role === 'owner' ? ` • ${u.kostCount} Kost` : ''}
+                </p>
+              </div>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  u.role === 'owner'
+                    ? 'bg-purple-100 text-[#5B21B6]'
+                    : u.role === 'admin'
+                      ? 'bg-slate-800 text-white'
+                      : 'bg-emerald-100 text-emerald-800'
+                }`}
+              >
+                {u.role === 'owner' ? 'Pemilik' : u.role === 'admin' ? 'Admin' : 'Pencari'}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* Tampilan Tabel Laptop */}
+        <div className="mt-4 hidden overflow-x-auto md:block">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">
+                <th className="py-2.5">Nama</th>
+                <th className="py-2.5">Email</th>
+                <th className="py-2.5">WhatsApp</th>
+                <th className="py-2.5">Peran</th>
+                <th className="py-2.5 text-right">Jumlah Kost</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredUsers.map((u) => (
+                <tr key={u.id}>
+                  <td className="py-2.5 font-bold text-slate-800">{u.name}</td>
+                  <td className="py-2.5 text-xs text-slate-600">{u.email}</td>
+                  <td className="py-2.5 text-xs text-slate-600">{u.whatsapp || '-'}</td>
+                  <td className="py-2.5">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        u.role === 'owner'
+                          ? 'bg-purple-100 text-[#5B21B6]'
+                          : u.role === 'admin'
+                            ? 'bg-slate-800 text-white'
+                            : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {u.role === 'owner'
+                        ? 'Pemilik Kost'
+                        : u.role === 'admin'
+                          ? 'Admin'
+                          : 'Pencari Kost'}
+                    </span>
+                  </td>
+                  <td className="py-2.5 text-right text-xs font-bold text-slate-700">
+                    {u.role === 'owner' ? `${u.kostCount} Kost` : '-'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Validasi Kemitraan Properti */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

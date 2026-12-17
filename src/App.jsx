@@ -78,6 +78,7 @@ export default function App() {
   });
   const [faqs, setFaqs] = useState([]);
   const [adminMetrics, setAdminMetrics] = useState(null);
+  const [adminUsers, setAdminUsers] = useState([]);
 
   // Saat buka link, langsung terbuka tampilan Customer (explore)
   const [activeTab, setActiveTab] = useState('explore'); // explore | compare | surveys | owner | admin
@@ -166,6 +167,29 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!apiOnline || user?.role !== 'admin' || !token) {
+      return;
+    }
+    let cancelled = false;
+    async function loadAdminUsers() {
+      try {
+        const res = await fetch('/api/admin/users', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok && !cancelled) {
+          setAdminUsers(await res.json());
+        }
+      } catch {
+        // ignore
+      }
+    }
+    loadAdminUsers();
+    return () => {
+      cancelled = true;
+    };
+  }, [apiOnline, user, token]);
 
   useEffect(() => {
     try {
@@ -858,6 +882,7 @@ export default function App() {
             surveys={surveys}
             faqs={faqs}
             metrics={adminMetrics}
+            usersList={adminUsers}
             onTogglePartnerVerified={handleTogglePartnerVerified}
             onAddFaq={handleAddFaq}
             onDeleteFaq={handleDeleteFaq}

@@ -603,6 +603,31 @@ app.delete('/api/faqs/:id', requireAuth, requireRole('admin'), async (req, res) 
   }
 });
 
+app.get('/api/admin/users', requireAuth, requireRole('admin'), async (_req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        u.id, u.name, u.email, u.role, u.whatsapp, u.created_at,
+        (SELECT COUNT(*) FROM kosts k WHERE k.owner_id = u.id) AS kost_count
+      FROM users u
+      ORDER BY u.created_at DESC
+    `);
+    res.json(
+      rows.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        whatsapp: u.whatsapp,
+        kostCount: Number(u.kost_count || 0),
+        createdAt: u.created_at,
+      }))
+    );
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 app.get('/api/admin/metrics', async (_req, res) => {
   try {
     const [[{ c: usersCount }]] = await pool.query('SELECT COUNT(*) AS c FROM users');
