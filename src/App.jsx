@@ -247,7 +247,7 @@ export default function App() {
   );
 
   const customerSurveyCount = useMemo(() => {
-    if (!user) return surveys.length;
+    if (!user) return 0;
     return surveys.filter(
       (s) =>
         s.applicantEmail === user.email ||
@@ -829,6 +829,7 @@ export default function App() {
             surveys={surveys}
             user={user}
             onCancelSurvey={(surveyId) => handleRespondSurvey(surveyId, 'Dibatalkan')}
+            onOpenAuth={(mode) => handleOpenAuth(mode)}
             onGoExplore={() => setActiveTab('explore')}
           />
         )}

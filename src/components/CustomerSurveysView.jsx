@@ -1,13 +1,40 @@
-import { CalendarClock, CheckCircle2, Clock, XCircle, Ban, Printer } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Clock, XCircle, Ban, Printer, LogIn } from 'lucide-react';
 
-export default function CustomerSurveysView({ surveys, user, onCancelSurvey, onGoExplore }) {
-  const visibleSurveys = user
-    ? surveys.filter(
-        (s) =>
-          s.applicantEmail === user.email ||
-          s.applicantName.toLowerCase() === user.name.toLowerCase()
-      )
-    : surveys;
+export default function CustomerSurveysView({
+  surveys,
+  user,
+  onCancelSurvey,
+  onOpenAuth,
+  onGoExplore,
+}) {
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-2xl rounded-3xl border border-purple-200/80 bg-white p-8 text-center shadow-sm sm:p-10">
+        <CalendarClock className="mx-auto h-12 w-12 text-[#5B21B6]" />
+        <h2 className="mt-4 text-xl font-extrabold text-slate-900">
+          Masuk untuk Melihat Jadwal Survey Saya
+        </h2>
+        <p className="mt-2 text-sm text-slate-600">
+          Jadwal survey bersifat pribadi. Silakan masuk atau buat akun terlebih dahulu
+          untuk mengajukan dan memantau status survey kostmu.
+        </p>
+        <button
+          type="button"
+          onClick={() => onOpenAuth?.('login')}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#5B21B6] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#4C1D95]"
+        >
+          <LogIn className="h-4 w-4" />
+          Masuk / Daftar Sekarang
+        </button>
+      </div>
+    );
+  }
+
+  const visibleSurveys = surveys.filter(
+    (s) =>
+      s.applicantEmail === user.email ||
+      s.applicantName.toLowerCase() === user.name.toLowerCase()
+  );
 
   function handlePrintReceipt(srv) {
     const win = window.open('', '_blank', 'width=640,height=600');
