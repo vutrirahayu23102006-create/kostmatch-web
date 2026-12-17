@@ -18,6 +18,7 @@ export default function AdminDashboard({
   metrics,
   usersList = [],
   onTogglePartnerVerified,
+  onDeleteKost,
   onAddFaq,
   onDeleteFaq,
 }) {
@@ -291,16 +292,30 @@ export default function AdminDashboard({
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={() => onTogglePartnerVerified(k.id, !verified)}
-                  className={`w-full rounded-xl py-2 text-xs font-bold transition ${
-                    verified
-                      ? 'border border-slate-300 bg-white text-slate-600'
-                      : 'bg-[#5B21B6] text-white'
-                  }`}
-                >
-                  {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onTogglePartnerVerified(k.id, !verified)}
+                    className={`flex-1 rounded-xl py-2 text-xs font-bold transition ${
+                      verified
+                        ? 'border border-slate-300 bg-white text-slate-600'
+                        : 'bg-[#5B21B6] text-white'
+                    }`}
+                  >
+                    {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (window.confirm(`Hapus postingan "${k.name}" secara permanen?`)) {
+                        onDeleteKost?.(k.id);
+                      }
+                    }}
+                    title="Hapus Kost"
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Hapus
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -340,16 +355,30 @@ export default function AdminDashboard({
                       )}
                     </td>
                     <td className="py-3 text-right">
-                      <button
-                        onClick={() => onTogglePartnerVerified(k.id, !verified)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                          verified
-                            ? 'border border-slate-300 text-slate-600 hover:bg-slate-100'
-                            : 'bg-[#5B21B6] text-white hover:bg-[#4C1D95]'
-                        }`}
-                      >
-                        {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => onTogglePartnerVerified(k.id, !verified)}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                            verified
+                              ? 'border border-slate-300 text-slate-600 hover:bg-slate-100'
+                              : 'bg-[#5B21B6] text-white hover:bg-[#4C1D95]'
+                          }`}
+                        >
+                          {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (window.confirm(`Hapus postingan "${k.name}" secara permanen?`)) {
+                              onDeleteKost?.(k.id);
+                            }
+                          }}
+                          title="Hapus Kost"
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Hapus
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

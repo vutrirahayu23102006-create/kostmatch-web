@@ -570,6 +570,21 @@ export default function App() {
     await handleUpdateKostDetails(kostId, { partnerVerified: nextVerified });
   }
 
+  async function handleDeleteKost(kostId) {
+    if (apiOnline) {
+      const res = await fetch(`/api/kosts/${kostId}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      if (!res.ok) return;
+      refreshAllFromApi();
+    }
+    setKosts((prev) => prev.filter((k) => k.id !== kostId));
+    setCompareIds((prev) => prev.filter((id) => id !== kostId));
+    setFavoriteIds((prev) => prev.filter((id) => id !== kostId));
+    showToast('✓ Postingan kost berhasil dihapus');
+  }
+
   async function handleAddFaq(faq) {
     if (apiOnline) {
       const res = await fetch('/api/faqs', {
@@ -924,6 +939,7 @@ export default function App() {
             metrics={adminMetrics}
             usersList={adminUsers}
             onTogglePartnerVerified={handleTogglePartnerVerified}
+            onDeleteKost={handleDeleteKost}
             onAddFaq={handleAddFaq}
             onDeleteFaq={handleDeleteFaq}
           />

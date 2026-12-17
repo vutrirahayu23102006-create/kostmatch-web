@@ -416,6 +416,32 @@ app.patch('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (r
   }
 });
 
+app.delete('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [existingRows] = await pool.execute('SELECT * FROM kosts WHERE id = ?', [id]);
+    if (existingRows.length === 0) {
+      return res.status(404).json({ ok: false, message: 'Kost tidak ditemukan' });
+    }
+
+    if (req.user.role === 'owner' && existingRows[0].owner_id !== req.user.id) {
+      return res.status(403).json({
+        ok: false,
+        message: 'Anda hanya dapat menghapus properti kost milik akun Anda sendiri.',
+      });
+    }
+
+    await pool.execute('DELETE FROM reviews WHERE kost_id = ?', [id]);
+    await pool.execute('DELETE FROM surveys WHERE kost_id = ?', [id]);
+    await pool.execute('DELETE FROM verified_tenants WHERE kost_id = ?', [id]);
+    await pool.execute('DELETE FROM kosts WHERE id = ?', [id]);
+
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ ok: false, message: err.message });
+  }
+});
+
 // Surveys (D3)
 app.get('/api/surveys', async (_req, res) => {
   try {
