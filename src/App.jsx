@@ -16,10 +16,28 @@ import LifestyleMatcherModal from './components/LifestyleMatcherModal';
 import ChatbotWidget from './components/ChatbotWidget';
 import AuthModal from './components/AuthModal';
 import ProfileModal from './components/ProfileModal';
+import SettingsModal from './components/SettingsModal';
 
 const STORAGE_CURRENT_USER_KEY = 'kostmatch_current_user_v1';
 const STORAGE_TOKEN_KEY = 'kostmatch_token_v1';
 const STORAGE_FAVORITES_KEY = 'kostmatch_favorites_v1';
+const STORAGE_SETTINGS_KEY = 'kostmatch_settings_v1';
+
+const DEFAULT_SETTINGS = {
+  defaultOnlyReady: false,
+  defaultGender: 'Semua',
+  showToasts: true,
+  showChatbot: true,
+};
+
+function loadStoredSettings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
+    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
 
 function loadStoredFavorites() {
   try {
@@ -50,6 +68,7 @@ function loadStoredToken() {
 export default function App() {
   const [user, setUser] = useState(loadStoredCurrentUser);
   const [token, setToken] = useState(loadStoredToken);
+  const [settings, setSettings] = useState(loadStoredSettings);
   const [apiOnline, setApiOnline] = useState(false);
 
   const [kosts, setKosts] = useState(INITIAL_KOSTS);
@@ -64,20 +83,22 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('explore'); // explore | compare | surveys | owner | admin
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilters, setSelectedFilters] = useState({});
-  const [selectedGender, setSelectedGender] = useState('Semua');
+  const [selectedGender, setSelectedGender] = useState(() => loadStoredSettings().defaultGender);
   const [priceRange, setPriceRange] = useState('all');
   const [maxDistance, setMaxDistance] = useState('all');
   const [sortBy, setSortBy] = useState('default');
-  const [onlyReady, setOnlyReady] = useState(false);
+  const [onlyReady, setOnlyReady] = useState(() => loadStoredSettings().defaultOnlyReady);
 
   const [compareIds, setCompareIds] = useState(['kost-1', 'kost-2']);
   const [favoriteIds, setFavoriteIds] = useState(loadStoredFavorites);
   const [detailKostId, setDetailKostId] = useState(null);
   const [matcherOpen, setMatcherOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
 
   function showToast(msg) {
+    if (settings.showToasts === false) return;
     setToastMsg(msg);
     setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? '' : prev));
@@ -160,10 +181,11 @@ export default function App() {
         localStorage.removeItem(STORAGE_TOKEN_KEY);
       }
       localStorage.setItem(STORAGE_FAVORITES_KEY, JSON.stringify(favoriteIds));
+      localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
     } catch {
       // ignore
     }
-  }, [user, token, favoriteIds]);
+  }, [user, token, favoriteIds, settings]);
 
   function authHeaders(extra = {}) {
     return token ? { Authorization: `Bearer ${token}`, ...extra } : extra;
@@ -319,6 +341,22 @@ export default function App() {
     setSortBy('default');
     setOnlyReady(false);
     setSearchQuery('');
+  }
+
+  function handleUpdateSettings(partial) {
+    setSettings((prev) => {
+      const next = { ...prev, ...partial };
+      if ('defaultOnlyReady' in partial) setOnlyReady(Boolean(partial.defaultOnlyReady));
+      if ('defaultGender' in partial) setSelectedGender(partial.defaultGender);
+      return next;
+    });
+  }
+
+  function handleResetSettings() {
+    setSettings(DEFAULT_SETTINGS);
+    setOnlyReady(false);
+    setSelectedGender('Semua');
+    showToast('✓ Pengaturan dikembalikan ke default');
   }
 
   async function handleSaveProfile({ name, whatsapp, newPassword }) {
@@ -546,6 +584,7 @@ export default function App() {
         user={user}
         onOpenAuth={(mode) => handleOpenAuth(mode)}
         onOpenProfile={() => setProfileOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onOpenMatcher={() => setMatcherOpen(true)}
         onOpenOwnerDashboard={handleOpenOwnerDashboard}
         onLogout={handleLogout}
@@ -622,12 +661,15 @@ export default function App() {
               <div className="lg:col-span-9">
                 <div className="mb-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-700">
+                    <p className="text-xs font-semibold text-slate-700 sm:text-sm">
                       Menampilkan{' '}
                       <span className="font-bold text-[#5B21B6]">
                         {filteredKosts.length}
                       </span>{' '}
-                      kost sesuai pencarian
+                      kost
+                      <span className="ml-1.5 text-[11px] font-bold text-[#5B21B6] sm:hidden">
+                        • Geser ke samping →
+                      </span>
                     </p>
                     <div className="flex items-center gap-2">
                       <span
@@ -707,7 +749,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 xl:grid-cols-3">
                     {filteredKosts.map((kost) => (
                       <KostCard
                         key={kost.id}
@@ -717,6 +759,7 @@ export default function App() {
                         onToggleCompare={handleToggleCompare}
                         onToggleFavorite={handleToggleFavorite}
                         onSelectDetail={(k) => setDetailKostId(k.id)}
+                        className="w-[265px] shrink-0 snap-start sm:w-auto"
                       />
                     ))}
                   </div>
@@ -833,6 +876,18 @@ export default function App() {
         onSaveProfile={handleSaveProfile}
       />
 
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+        onResetSettings={handleResetSettings}
+        user={user}
+        apiOnline={apiOnline}
+        onOpenProfile={() => setProfileOpen(true)}
+        onOpenAuth={(mode) => handleOpenAuth(mode)}
+      />
+
       <LifestyleMatcherModal
         open={matcherOpen}
         onClose={() => setMatcherOpen(false)}
@@ -846,16 +901,18 @@ export default function App() {
         </div>
       )}
 
-      <ChatbotWidget
-        kosts={kosts}
-        faqs={faqs}
-        onSelectKost={(k) => setDetailKostId(k.id)}
-      />
+      {settings.showChatbot !== false && (
+        <ChatbotWidget
+          kosts={kosts}
+          faqs={faqs}
+          onSelectKost={(k) => setDetailKostId(k.id)}
+        />
+      )}
 
       {/* Floating Compare Bar */}
       {activeTab === 'explore' && comparedKosts.length > 0 && (
-        <div className="fixed bottom-20 left-3 z-30 flex items-center gap-2 rounded-2xl border border-purple-200 bg-white/95 px-3 py-2 shadow-xl backdrop-blur sm:bottom-5 sm:left-5 sm:px-4 sm:py-2.5">
-          <div className="hidden items-center gap-1.5 text-xs font-bold text-slate-700 sm:flex">
+        <div className="fixed bottom-18 left-3 z-30 flex items-center gap-2 rounded-2xl border border-purple-200 bg-white/95 px-2.5 py-2 shadow-xl backdrop-blur lg:bottom-5 lg:left-5 lg:px-4 lg:py-2.5">
+          <div className="hidden items-center gap-1.5 text-xs font-bold text-slate-700 lg:flex">
             <GitCompare className="h-4 w-4 text-[#5B21B6]" />
             <span>{comparedKosts.map((k) => k.name).join(' vs ')}</span>
           </div>
@@ -863,13 +920,13 @@ export default function App() {
             onClick={() => setActiveTab('compare')}
             className="flex items-center gap-1.5 rounded-xl bg-[#5B21B6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#4C1D95]"
           >
-            <GitCompare className="h-3.5 w-3.5 sm:hidden" />
+            <GitCompare className="h-3.5 w-3.5 lg:hidden" />
             Bandingkan ({comparedKosts.length}/3)
           </button>
         </div>
       )}
       {/* Footer */}
-      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 pb-24 text-xs text-purple-100 sm:pb-7">
+      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 pb-24 text-xs text-purple-100 lg:pb-7">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
@@ -886,8 +943,8 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation Bar (untuk tampilan HP) */}
-      <nav className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-5 border-t border-purple-200 bg-[#faf5ff]/95 px-1 py-1.5 backdrop-blur-md sm:hidden">
+      {/* Mobile & Tablet Bottom Navigation Bar */}
+      <nav className="fixed right-0 bottom-0 left-0 z-30 grid grid-cols-5 border-t border-purple-200 bg-[#faf5ff]/95 px-1 py-1.5 backdrop-blur-md lg:hidden">
         <button
           type="button"
           onClick={() => setActiveTab('explore')}

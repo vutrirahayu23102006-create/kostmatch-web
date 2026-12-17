@@ -5,9 +5,9 @@ import { formatRupiah } from '../data/mockKosts';
 const QUICK_PROMPTS = [
   'Cari kost hening buat nugas',
   'Kost pet-friendly & bebas jam malam',
+  'Bagaimana cara pembayaran sewa?',
   'Bagaimana rincian biaya listrik & air?',
   'Apakah survey berbayar?',
-  'Bagaimana cara memberi ulasan?',
 ];
 
 export default function ChatbotWidget({ kosts, faqs = [], onSelectKost }) {
@@ -17,86 +17,165 @@ export default function ChatbotWidget({ kosts, faqs = [], onSelectKost }) {
     {
       id: 1,
       sender: 'bot',
-      text: 'Halo! Saya Asisten KostMatch. Ceritakan gaya hidupmu (misal: hening untuk nugas, pet-friendly, bebas jam malam, atau listrik include) dan saya rekomendasikan kost yang READY!',
+      text: 'Halo! Saya Asisten KostMatch yang siap membantumu kapan saja. Tanyakan apa pun seputar kost, gaya hidup, tips hemat anak kost, atau cara pembayaran langsung via chat—pasti saya jawab dengan ramah & positif!',
     },
   ]);
 
   const dynamicPrompts =
     faqs.length > 0
-      ? ['Cari kost hening buat nugas', 'Kost pet-friendly & bebas jam malam', ...faqs.map((f) => f.question)]
+      ? [
+          'Cari kost hening buat nugas',
+          'Bagaimana cara pembayaran sewa?',
+          ...faqs.map((f) => f.question),
+        ]
       : QUICK_PROMPTS;
 
   function generateBotReply(query) {
     const q = query.toLowerCase();
 
-    // Cek Master Data FAQ (D5) dari Database / Admin
+    // 1. Sapaan & ucapan terima kasih
+    if (/^(halo|hai|hi|hei|assalamualaikum|pagi|siang|sore|malam)\b/.test(q)) {
+      return {
+        text: 'Halo juga! Semoga harimu menyenangkan. Saya siap bantu carikan kost yang paling nyaman untukmu. Kamu lagi cari kost dengan kriteria seperti apa? (Misal: hening buat nugas, pet-friendly, atau dekat kampus).',
+      };
+    }
+
+    if (q.includes('makasih') || q.includes('terima kasih') || q.includes('thanks')) {
+      return {
+        text: 'Sama-sama! Senang sekali bisa membantu. Semoga kamu segera menemukan kost impian yang bikin betah dan produktif ya!',
+      };
+    }
+
+    // 2. Cek Master Data FAQ (D5) dari Database / Admin
     for (const faq of faqs) {
       const keys = String(faq.keyword || '')
         .toLowerCase()
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      if (
-        q === faq.question.toLowerCase() ||
-        keys.some((k) => q.includes(k))
-      ) {
+      if (q === faq.question.toLowerCase() || keys.some((k) => q.includes(k))) {
         return { text: faq.answer };
       }
     }
 
-    // FAQ Rules (SKPL-F06)
-    if (q.includes('survey') || q.includes('bayar') || q.includes('dp')) {
+    // 3. Pembayaran langsung via Chat (tidak di website)
+    if (
+      q.includes('bayar') ||
+      q.includes('transfer') ||
+      q.includes('dp') ||
+      q.includes('rekening') ||
+      q.includes('qris') ||
+      q.includes('tunai') ||
+      q.includes('cash')
+    ) {
       return {
-        text: 'Pengajuan jadwal survey onsite di KostMatch 100% GRATIS tanpa pungutan biaya di sistem. Pembayaran sewa/DP dilakukan langsung ke pemilik setelah kamu cocok saat survey.',
+        text: 'Di KostMatch, pembayaran sewa atau DP TIDAK dilakukan di dalam website demi keamanan & kenyamananmu. Jika sudah cocok setelah survey, silakan selesaikan pembayaran langsung via Chat WhatsApp dengan pemilik kost! Kamu juga bisa pakai Kalkulator Biaya di Detail Kost agar semua rinciannya transparan.',
       };
     }
 
-    if (q.includes('biaya') || q.includes('air') || (q.includes('rincian') && q.includes('listrik'))) {
+    if (q.includes('survey')) {
       return {
-        text: 'Setiap kost menampilkan Kalkulator Estimasi Biaya Total secara transparan (sewa pokok + listrik token/include + biaya air + kebersihan + deposit awal + elektronik tambahan). Buka "Lihat Detail" pada kost mana saja untuk menghitungnya.',
+        text: 'Pengajuan jadwal survey onsite di KostMatch 100% GRATIS tanpa biaya di website. Kamu bisa pilih tanggal & jam di halaman Detail Kost, lalu pantau persetujuannya di menu Survey Saya.',
       };
     }
 
-    if (q.includes('ulasan') || q.includes('review')) {
+    if (
+      q.includes('biaya') ||
+      q.includes('air') ||
+      q.includes('listrik') ||
+      q.includes('token') ||
+      q.includes('deposit')
+    ) {
       return {
-        text: 'Ulasan hanya bisa diisi oleh penyewa sah yang statusnya telah disahkan oleh pemilik kost di Dashboard, sehingga ulasan dijamin objektif dan bebas review palsu.',
+        text: 'Tenang, semua kost di sini transparan! Di halaman Detail Kost ada Kalkulator Estimasi Biaya Total (sewa pokok + listrik + air + kebersihan + elektronik tambahan + deposit) agar tidak ada biaya tersembunyi.',
       };
     }
 
-    // Aturan Bisnis PDF: Hanya merekomendasikan kost berstatus READY
+    if (q.includes('ulasan') || q.includes('review') || q.includes('rating')) {
+      return {
+        text: 'Ulasan di KostMatch terjamin jujur dan objektif karena hanya bisa diisi oleh penyewa sah yang sudah disahkan oleh pemilik kost.',
+      };
+    }
+
+    // 4. Pertanyaan umum / curhat / motivasi kuliah & anak kost (selalu dijawab positif)
+    if (
+      q.includes('capek') ||
+      q.includes('pusing') ||
+      q.includes('bingung') ||
+      q.includes('stres') ||
+      q.includes('kuliah') ||
+      q.includes('skripsi') ||
+      q.includes('semangat')
+    ) {
+      return {
+        text: 'Tetap semangat ya! Proses kuliah atau cari tempat tinggal memang kadang melelahkan, tapi kamu pasti bisa melewatinya. Istirahat yang cukup, dan biar saya bantu carikan kost dengan lingkungan yang tenang supaya kamu makin nyaman belajar & istirahat:',
+        recommendations: kosts.filter((k) => k.status === 'READY').slice(0, 2),
+      };
+    }
+
+    if (
+      q.includes('siapa') ||
+      q.includes('apa itu') ||
+      q.includes('bantuan') ||
+      q.includes('cara')
+    ) {
+      return {
+        text: 'Saya Asisten Virtual KostMatch! Saya bisa bantu mencarikan kost yang READY sesuai gaya hidupmu, menjelaskan rincian biaya, hingga panduan survey gratis & pembayaran langsung via chat WhatsApp pemilik.',
+      };
+    }
+
+    // 5. Pencarian kost READY berdasarkan gaya hidup
     const readyKosts = kosts.filter((k) => k.status === 'READY');
+    const isSpecificSearch =
+      q.includes('kost') ||
+      q.includes('kamar') ||
+      q.includes('pet') ||
+      q.includes('kucing') ||
+      q.includes('hewan') ||
+      q.includes('jam malam') ||
+      q.includes('bebas') ||
+      q.includes('24') ||
+      q.includes('hening') ||
+      q.includes('nugas') ||
+      q.includes('tenang') ||
+      q.includes('putri') ||
+      q.includes('putra') ||
+      q.includes('murah') ||
+      q.includes('dekat') ||
+      q.includes('dapur') ||
+      q.includes('parkir');
 
-    const matched = readyKosts.filter((k) => {
-      if (q.includes('pet') || q.includes('kucing') || q.includes('hewan')) {
-        return k.lifestyle.petFriendly;
-      }
-      if (q.includes('jam malam') || q.includes('bebas') || q.includes('24')) {
-        return k.lifestyle.bebasJamMalam;
-      }
-      if (q.includes('hening') || q.includes('nugas') || q.includes('tenang')) {
-        return k.lifestyle.lingkunganHening;
-      }
-      if (q.includes('listrik') || q.includes('include')) {
-        return k.lifestyle.listrikInclude;
-      }
-      if (q.includes('putri') || q.includes('cewek')) {
-        return k.gender === 'Putri';
-      }
-      if (q.includes('putra') || q.includes('cowok')) {
-        return k.gender === 'Putra';
-      }
-      return true;
-    });
+    if (isSpecificSearch) {
+      const matched = readyKosts.filter((k) => {
+        if (q.includes('pet') || q.includes('kucing') || q.includes('hewan')) {
+          return k.lifestyle.petFriendly;
+        }
+        if (q.includes('jam malam') || q.includes('bebas') || q.includes('24')) {
+          return k.lifestyle.bebasJamMalam;
+        }
+        if (q.includes('hening') || q.includes('nugas') || q.includes('tenang')) {
+          return k.lifestyle.lingkunganHening;
+        }
+        if (q.includes('dapur')) return k.lifestyle.dapurBersama;
+        if (q.includes('parkir')) return k.lifestyle.parkirMobilMotor;
+        if (q.includes('putri') || q.includes('cewek')) return k.gender === 'Putri';
+        if (q.includes('putra') || q.includes('cowok')) return k.gender === 'Putra';
+        if (q.includes('murah')) return k.baseRent <= 1000000;
+        return true;
+      });
 
-    if (matched.length === 0) {
-      return {
-        text: 'Saat ini belum ada kost READY yang cocok persis dengan kriteria tersebut. Coba ubah kata kunci atau cek semua kost READY di halaman utama.',
-      };
+      if (matched.length > 0) {
+        return {
+          text: `Kabar baik! Ada ${matched.length} kost READY yang cocok untukmu:`,
+          recommendations: matched.slice(0, 3),
+        };
+      }
     }
 
+    // 6. Catch-all positif untuk pertanyaan apa pun
     return {
-      text: `Ditemukan ${matched.length} kost berstatus READY yang cocok dengan preferensimu:`,
-      recommendations: matched.slice(0, 3),
+      text: `Pertanyaan yang bagus! Apa pun kebutuhanmu, semoga selalu diberi kelancaran ya. Di KostMatch, kamu bisa langsung pilih kost yang nyaman, cek estimasi biaya, ajukan survey gratis, dan kalau mau bayar cukup langsung lewat chat WhatsApp dengan pemiliknya. Ini beberapa rekomendasi kost READY yang bisa kamu lihat:`,
+      recommendations: readyKosts.slice(0, 2),
     };
   }
 
@@ -118,9 +197,9 @@ export default function ChatbotWidget({ kosts, faqs = [], onSelectKost }) {
   }
 
   return (
-    <div className="fixed right-4 bottom-20 z-40 sm:right-5 sm:bottom-5">
+    <div className="fixed right-3 bottom-18 z-40 lg:right-5 lg:bottom-5">
       {open && (
-        <div className="mb-3 flex h-[430px] w-[330px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-[360px]">
+        <div className="mb-2.5 flex h-[410px] w-[calc(100vw-1.5rem)] max-w-[360px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between bg-[#5B21B6] px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-amber-200" />
@@ -222,9 +301,9 @@ export default function ChatbotWidget({ kosts, faqs = [], onSelectKost }) {
       {/* Floating Bubble */}
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-full bg-[#5B21B6] px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:scale-105 hover:bg-[#4C1D95]"
+        className="flex items-center gap-1.5 rounded-full bg-[#5B21B6] px-3.5 py-2.5 text-xs font-bold text-white shadow-lg transition hover:scale-105 hover:bg-[#4C1D95] sm:gap-2 sm:px-4 sm:py-3 sm:text-sm"
       >
-        <MessageSquare className="h-5 w-5 text-amber-200" />
+        <MessageSquare className="h-4 w-4 text-amber-200 sm:h-5 sm:w-5" />
         <span>{open ? 'Tutup Chat' : 'Tanya Asisten'}</span>
       </button>
     </div>

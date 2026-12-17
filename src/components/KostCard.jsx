@@ -15,6 +15,7 @@ export default function KostCard({
   onToggleCompare,
   onToggleFavorite,
   onSelectDetail,
+  className = '',
 }) {
   const isReady = kost.status === 'READY';
   const distanceMeters = getDistanceMetersFromCampus(kost.lat, kost.lng);
@@ -26,8 +27,10 @@ export default function KostCard({
   const activeLifestyleTags = LIFESTYLE_FILTERS.filter((f) => kost.lifestyle[f.id]);
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-purple-200/80 bg-[#faf5ff]/90 shadow-xs backdrop-blur transition duration-200 hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-md">
-      <div className="relative h-44 overflow-hidden bg-slate-100">
+    <article
+      className={`animate-fade-up group flex h-full flex-col overflow-hidden rounded-2xl border border-purple-200/80 bg-[#faf5ff]/90 shadow-xs backdrop-blur transition duration-200 hover:-translate-y-0.5 hover:border-purple-400 hover:shadow-md ${className}`}
+    >
+      <div className="relative h-36 overflow-hidden bg-slate-100 sm:h-44">
         <img
           src={kost.image}
           alt={kost.name}

@@ -146,7 +146,7 @@ export default function KostDetailModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-xs sm:p-6">
       <div className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-purple-200 bg-[#faf5ff] shadow-2xl">
         {/* Header Sticky */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-purple-200/80 bg-[#faf5ff]/95 px-6 py-4 backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-purple-200/80 bg-[#faf5ff]/95 px-4 py-3.5 backdrop-blur sm:px-6 sm:py-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-extrabold text-slate-900">{kost.name}</h2>
@@ -179,7 +179,7 @@ export default function KostDetailModal({
           </button>
         </div>
 
-        <div className="grid gap-6 p-6 lg:grid-cols-12">
+        <div className="grid gap-5 p-4 sm:gap-6 sm:p-6 lg:grid-cols-12">
           {/* Kolom Kiri: Multi-Foto Galeri & Tab Konten */}
           <div className="space-y-4 lg:col-span-7">
             {(() => {

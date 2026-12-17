@@ -9,6 +9,7 @@ import {
   CalendarClock,
   Heart,
   Sparkles,
+  Settings,
 } from 'lucide-react';
 
 export default function Navbar({
@@ -20,6 +21,7 @@ export default function Navbar({
   user,
   onOpenAuth,
   onOpenProfile,
+  onOpenSettings,
   onOpenMatcher,
   onOpenOwnerDashboard,
   onLogout,
@@ -44,7 +46,7 @@ export default function Navbar({
           </div>
         </button>
 
-        <nav className="hidden items-center gap-1 sm:flex sm:gap-2">
+        <nav className="hidden items-center gap-1 lg:flex lg:gap-1.5">
           <button
             onClick={() => setActiveTab('explore')}
             className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
@@ -157,24 +159,33 @@ export default function Navbar({
           )}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="Pengaturan"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-purple-200 bg-white text-slate-600 transition hover:bg-purple-50 hover:text-[#5B21B6]"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+
           {user ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={onOpenProfile}
                 title="Edit Profil Akun"
-                className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 sm:px-3"
               >
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="max-w-28 truncate sm:max-w-none">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span className="max-w-20 truncate sm:max-w-none">
                   {user.name} ({user.role === 'owner' ? 'Pemilik' : user.role === 'admin' ? 'Admin' : 'Customer'})
                 </span>
               </button>
               <button
                 onClick={onLogout}
                 title="Keluar"
-                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 sm:px-2.5"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Keluar</span>
@@ -183,7 +194,7 @@ export default function Navbar({
           ) : (
             <button
               onClick={() => onOpenAuth('login')}
-              className="flex items-center gap-1.5 rounded-lg border border-[#5B21B6] px-3 py-1.5 text-sm font-semibold text-[#5B21B6] transition hover:bg-[#5B21B6] hover:text-white"
+              className="flex items-center gap-1.5 rounded-xl border border-[#5B21B6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5B21B6] transition hover:bg-[#5B21B6] hover:text-white sm:px-3 sm:text-sm"
             >
               <LogIn className="h-4 w-4" />
               <span>Masuk / Daftar</span>
