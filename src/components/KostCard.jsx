@@ -15,6 +15,7 @@ export default function KostCard({
   onToggleCompare,
   onToggleFavorite,
   onSelectDetail,
+  compact = false,
   className = '',
 }) {
   const isReady = kost.status === 'READY';
@@ -25,6 +26,78 @@ export default function KostCard({
       : 'Baru';
 
   const activeLifestyleTags = LIFESTYLE_FILTERS.filter((f) => kost.lifestyle[f.id]);
+
+  if (compact) {
+    return (
+      <article
+        className={`animate-fade-up group flex h-full flex-col overflow-hidden rounded-2xl border border-purple-200/80 bg-[#faf5ff]/95 shadow-xs transition hover:border-purple-400 ${className}`}
+      >
+        <div className="relative h-28 overflow-hidden bg-slate-100">
+          <img
+            src={kost.image}
+            alt={kost.name}
+            className="h-full w-full object-cover"
+          />
+          <span
+            className={`absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${
+              isReady ? 'bg-emerald-500' : 'bg-slate-700'
+            }`}
+          >
+            {isReady ? 'Ready' : 'Filled'}
+          </span>
+          <button
+            type="button"
+            onClick={() => onToggleFavorite?.(kost.id)}
+            title={isFavorite ? 'Hapus Favorit' : 'Simpan Favorit'}
+            className={`absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full shadow-xs ${
+              isFavorite ? 'bg-rose-500 text-white' : 'bg-white/90 text-slate-600'
+            }`}
+          >
+            <Heart className={`h-3.5 w-3.5 ${isFavorite ? 'fill-white' : ''}`} />
+          </button>
+        </div>
+
+        <div className="flex flex-1 flex-col p-2.5">
+          <h3 className="line-clamp-1 text-xs font-extrabold text-slate-900">
+            {kost.name}
+          </h3>
+          <p className="mt-0.5 line-clamp-1 text-[10px] text-slate-500">{kost.area}</p>
+
+          <p className="mt-1.5 text-xs font-extrabold text-[#EA580C]">
+            {formatRupiah(kost.baseRent)}
+            <span className="text-[10px] font-normal text-slate-400">/bln</span>
+          </p>
+
+          <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-500">
+            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+            <span className="font-bold text-slate-700">{avgRating}</span>
+            <span className="ml-auto font-semibold text-emerald-700">
+              {kost.availableRooms} kmr
+            </span>
+          </div>
+
+          <div className="mt-auto flex gap-1.5 pt-2.5">
+            <button
+              onClick={() => onSelectDetail(kost)}
+              className="flex-1 rounded-lg bg-[#5B21B6] py-1.5 text-[11px] font-bold text-white"
+            >
+              Detail
+            </button>
+            <button
+              onClick={() => onToggleCompare(kost.id)}
+              className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold ${
+                isCompared
+                  ? 'border-[#5B21B6] bg-purple-100 text-[#5B21B6]'
+                  : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              {isCompared ? '✓' : '+'}
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article

@@ -780,20 +780,60 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex w-full touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 xl:grid-cols-3">
-                    {filteredKosts.map((kost) => (
-                      <KostCard
-                        key={kost.id}
-                        kost={kost}
-                        isCompared={compareIds.includes(kost.id)}
-                        isFavorite={favoriteIds.includes(kost.id)}
-                        onToggleCompare={handleToggleCompare}
-                        onToggleFavorite={handleToggleFavorite}
-                        onSelectDetail={(k) => setDetailKostId(k.id)}
-                        className="w-[265px] shrink-0 snap-start sm:w-auto"
-                      />
-                    ))}
-                  </div>
+                  <>
+                    {/* Tampilan HP: Baris 1 Geser Samping + Baris Bawahnya Grid 2 Kolom */}
+                    <div className="space-y-4 sm:hidden">
+                      <div className="flex w-full touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+                        {filteredKosts.slice(0, 4).map((kost) => (
+                          <KostCard
+                            key={`swipe-${kost.id}`}
+                            kost={kost}
+                            isCompared={compareIds.includes(kost.id)}
+                            isFavorite={favoriteIds.includes(kost.id)}
+                            onToggleCompare={handleToggleCompare}
+                            onToggleFavorite={handleToggleFavorite}
+                            onSelectDetail={(k) => setDetailKostId(k.id)}
+                            className="w-[245px] shrink-0 snap-start"
+                          />
+                        ))}
+                      </div>
+
+                      <div>
+                        <p className="mb-2 text-xs font-extrabold text-slate-800">
+                          Semua Daftar Kost ({filteredKosts.length})
+                        </p>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {filteredKosts.map((kost) => (
+                            <KostCard
+                              key={`grid-${kost.id}`}
+                              kost={kost}
+                              compact
+                              isCompared={compareIds.includes(kost.id)}
+                              isFavorite={favoriteIds.includes(kost.id)}
+                              onToggleCompare={handleToggleCompare}
+                              onToggleFavorite={handleToggleFavorite}
+                              onSelectDetail={(k) => setDetailKostId(k.id)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Tampilan Tablet & Laptop: Grid 2-3 Kolom */}
+                    <div className="hidden gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-3">
+                      {filteredKosts.map((kost) => (
+                        <KostCard
+                          key={kost.id}
+                          kost={kost}
+                          isCompared={compareIds.includes(kost.id)}
+                          isFavorite={favoriteIds.includes(kost.id)}
+                          onToggleCompare={handleToggleCompare}
+                          onToggleFavorite={handleToggleFavorite}
+                          onSelectDetail={(k) => setDetailKostId(k.id)}
+                        />
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
             </div>
