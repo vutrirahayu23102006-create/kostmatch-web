@@ -99,6 +99,12 @@ export default function KostDetailModal({
       autoReply: `Aturan utama ${kost.name}: ${kost.rules.join(' • ')}.`,
     },
     {
+      id: 'payment',
+      label: 'Bayar via Chat',
+      message: `Halo ${kost.ownerName}, saya sudah cek ${kost.name} di KostMatch dan ingin lanjut sewa/pembayaran langsung via chat ini. Boleh info rekening atau langkah pembayarannya?`,
+      autoReply: `Pembayaran sewa atau DP tidak dilakukan di website. Klik tombol hijau di bawah untuk langsung chat & transaksi aman dengan ${kost.ownerName} via WhatsApp.`,
+    },
+    {
       id: 'survey',
       label: 'Jadwal Survey',
       message: `Halo ${kost.ownerName}, saya ingin menjadwalkan survey onsite ke ${kost.name} pada tanggal ${surveyDate} pukul ${surveyTime} WIB. Apakah bisa?`,
@@ -644,8 +650,11 @@ export default function KostDetailModal({
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1ebe5d]"
                 >
                   <MessageCircle className="h-5 w-5" />
-                  Kirim Pertanyaan via WhatsApp
+                  Tanya / Bayar Langsung via Chat WA
                 </a>
+                <p className="text-center text-[11px] font-medium text-slate-500">
+                  Pembayaran sewa/DP dilakukan langsung via chat dengan pemilik, bukan di website.
+                </p>
               </div>
             </div>
 
