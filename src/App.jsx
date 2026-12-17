@@ -607,7 +607,7 @@ export default function App() {
             />
 
             {/* Quick Lifestyle Pill Bar */}
-            <div className="flex w-full items-center gap-2 overflow-x-auto pb-1">
+            <div className="flex w-full touch-pan-x items-center gap-2 overflow-x-auto pb-1">
               <button
                 type="button"
                 onClick={() => setMatcherOpen(true)}
@@ -755,7 +755,7 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 xl:grid-cols-3">
+                  <div className="flex w-full touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pb-0 xl:grid-cols-3">
                     {filteredKosts.map((kost) => (
                       <KostCard
                         key={kost.id}

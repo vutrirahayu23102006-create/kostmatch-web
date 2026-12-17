@@ -39,7 +39,7 @@ export default function FilterSidebar({
     (onlyReady ? 1 : 0);
 
   return (
-    <aside className="rounded-2xl border border-purple-200/80 bg-[#faf5ff]/90 p-5 shadow-xs backdrop-blur lg:sticky lg:top-20">
+    <aside className="w-full rounded-2xl border border-purple-200/80 bg-[#faf5ff]/90 p-4 shadow-xs backdrop-blur sm:p-5 lg:sticky lg:top-20">
       <div className="flex items-center justify-between">
         <button
           type="button"

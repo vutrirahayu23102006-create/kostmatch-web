@@ -164,7 +164,7 @@ export default function Navbar({
             type="button"
             onClick={onOpenSettings}
             title="Pengaturan"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-purple-200 bg-white text-slate-600 transition hover:bg-purple-50 hover:text-[#5B21B6]"
+            className="hidden h-9 w-9 items-center justify-center rounded-xl border border-purple-200 bg-white text-slate-600 transition hover:bg-purple-50 hover:text-[#5B21B6] lg:flex"
           >
             <Settings className="h-4 w-4" />
           </button>
