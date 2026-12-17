@@ -438,7 +438,7 @@ app.get('/api/surveys', async (_req, res) => {
   }
 });
 
-app.post('/api/surveys', optionalAuth, async (req, res) => {
+app.post('/api/surveys', requireAuth, async (req, res) => {
   try {
     const { kostId, kostName, applicantName, applicantEmail, date, time, notes } = req.body;
     const id = `srv-${Date.now()}`;

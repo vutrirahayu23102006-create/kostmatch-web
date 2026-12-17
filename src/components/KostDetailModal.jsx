@@ -25,6 +25,7 @@ export default function KostDetailModal({
   onToggleFavorite,
   onToggleCompare,
   onClose,
+  onOpenAuth,
   onSubmitSurvey,
   verifiedTenants,
   onSubmitReview,
@@ -670,7 +671,22 @@ export default function KostDetailModal({
                 saat cocok di lokasi.
               </p>
 
-              {surveySent ? (
+              {!user ? (
+                <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50/70 p-4 text-center">
+                  <Lock className="mx-auto h-6 w-6 text-[#5B21B6]" />
+                  <p className="mt-2 text-xs font-semibold text-slate-700">
+                    Masuk atau buat akun terlebih dahulu agar jadwal surveymu tercatat dan
+                    bisa dipantau di menu <strong>Survey Saya</strong>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth?.()}
+                    className="mt-3 w-full rounded-xl bg-[#5B21B6] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#4C1D95]"
+                  >
+                    Masuk / Daftar untuk Ajukan Survey
+                  </button>
+                </div>
+              ) : surveySent ? (
                 <div className="mt-4 rounded-xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
                   Pengajuan survey terkirim ke Dashboard Pemilik! Pantau status persetujuan
                   di menu <strong>Survey Saya</strong>.

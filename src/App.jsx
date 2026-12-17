@@ -403,17 +403,19 @@ export default function App() {
     if (apiOnline) {
       const res = await fetch('/api/surveys', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload),
       });
       if (res.ok) {
         const created = await res.json();
         setSurveys((prev) => [created, ...prev]);
+        showToast('✓ Pengajuan jadwal survey terkirim!');
         refreshAllFromApi();
         return;
       }
     }
     setSurveys((prev) => [{ id: `srv-${Date.now()}`, ...payload, status: 'Menunggu' }, ...prev]);
+    showToast('✓ Pengajuan jadwal survey terkirim!');
   }
 
   async function handleRespondSurvey(surveyId, nextStatus) {
@@ -870,6 +872,14 @@ export default function App() {
         onToggleFavorite={handleToggleFavorite}
         onToggleCompare={handleToggleCompare}
         onClose={() => setDetailKostId(null)}
+        onOpenAuth={() => {
+          setDetailKostId(null);
+          handleOpenAuth(
+            'login',
+            'seeker',
+            'Masuk atau buat akun terlebih dahulu untuk mengajukan jadwal survey.'
+          );
+        }}
         onSubmitSurvey={handleSubmitSurvey}
         verifiedTenants={verifiedTenants}
         onSubmitReview={handleSubmitReview}

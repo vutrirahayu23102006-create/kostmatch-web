@@ -59,10 +59,26 @@ async function runTests() {
   assert.equal(blockedRev.status, 403);
   console.log('✓ Test 5: Pemblokiran review akun non-penyewa (HTTP 403) OK');
 
-  // 6. Survey Submit & Cancel Flow (SKPL-F07)
-  const srvRes = await fetch(`${BASE}/api/surveys`, {
+  // 6. Survey Submit (wajib login) & Cancel Flow (SKPL-F07)
+  const guestSrvRes = await fetch(`${BASE}/api/surveys`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      kostId: 'kost-1',
+      kostName: 'Kost Harmoni Kampus',
+      applicantName: 'Tamu',
+      date: '2026-12-25',
+      time: '10:00',
+    }),
+  });
+  assert.equal(guestSrvRes.status, 401);
+
+  const srvRes = await fetch(`${BASE}/api/surveys`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${loginData.token}`,
+    },
     body: JSON.stringify({
       kostId: 'kost-1',
       kostName: 'Kost Harmoni Kampus',
