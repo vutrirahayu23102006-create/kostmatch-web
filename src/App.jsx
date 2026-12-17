@@ -954,11 +954,13 @@ export default function App() {
       )}
 
       {settings.showChatbot !== false && (
-        <ChatbotWidget
-          kosts={kosts}
-          faqs={faqs}
-          onSelectKost={(k) => setDetailKostId(k.id)}
-        />
+        <div className={activeTab === 'compare' ? 'hidden lg:block' : ''}>
+          <ChatbotWidget
+            kosts={kosts}
+            faqs={faqs}
+            onSelectKost={(k) => setDetailKostId(k.id)}
+          />
+        </div>
       )}
 
       {/* Floating Compare Bar */}

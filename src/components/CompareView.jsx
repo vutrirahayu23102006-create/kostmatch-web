@@ -56,7 +56,7 @@ export default function CompareView({
               key={kost.id}
               className="flex w-[48%] min-w-[162px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-purple-200/80 bg-white shadow-sm"
             >
-              <div className="relative h-28 bg-slate-100">
+              <div className="relative h-24 bg-slate-100">
                 <img
                   src={kost.image}
                   alt={kost.name}
@@ -78,7 +78,7 @@ export default function CompareView({
                 </button>
               </div>
 
-              <div className="flex flex-1 flex-col p-3 text-xs">
+              <div className="flex flex-1 flex-col p-2.5 text-xs">
                 <h3 className="line-clamp-1 text-sm font-extrabold text-slate-900">
                   {kost.name}
                 </h3>
