@@ -58,8 +58,8 @@ export default function KostMapSection({ kosts, onSelectDetail, fullPage = false
           </p>
         </div>
 
-        <div className="grid overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:grid-cols-12">
-          <div className="space-y-3 border-b border-slate-200 p-4 lg:col-span-4 lg:border-r lg:border-b-0">
+        <div className="grid w-full overflow-hidden rounded-3xl border border-purple-200/80 bg-white shadow-sm lg:grid-cols-12">
+          <div className="order-2 min-w-0 space-y-3 border-t border-slate-200 p-3.5 sm:p-4 lg:order-1 lg:col-span-4 lg:border-t-0 lg:border-r">
             <input
               type="text"
               placeholder="Cari nama atau lokasi kost..."
@@ -67,17 +67,17 @@ export default function KostMapSection({ kosts, onSelectDetail, fullPage = false
               onChange={(e) => setMapSearch(e.target.value)}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#5B21B6] focus:outline-none"
             />
-            <div className="max-h-[430px] space-y-2.5 overflow-y-auto pr-1">
+            <div className="flex w-full touch-pan-x gap-2.5 overflow-x-auto pb-1 lg:block lg:max-h-[430px] lg:space-y-2.5 lg:overflow-y-auto lg:pr-1">
               {filteredMapKosts.map((k) => {
                 const isFocused = activeKost?.id === k.id;
                 return (
                   <div
                     key={k.id}
                     onClick={() => setSelectedPinId(k.id)}
-                    className={`cursor-pointer rounded-2xl border p-3 transition ${
+                    className={`w-64 shrink-0 cursor-pointer rounded-2xl border p-3 transition lg:w-auto ${
                       isFocused
-                        ? 'border-[#5B21B6] bg-orange-50/70'
-                        : 'border-slate-200 hover:border-orange-300'
+                        ? 'border-[#5B21B6] bg-purple-50/70'
+                        : 'border-slate-200 hover:border-purple-300'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -124,7 +124,7 @@ export default function KostMapSection({ kosts, onSelectDetail, fullPage = false
             </div>
           </div>
 
-          <div className="relative h-80 bg-slate-100 lg:col-span-8 lg:h-[520px]">
+          <div className="relative order-1 h-72 min-w-0 bg-slate-100 sm:h-80 lg:order-2 lg:col-span-8 lg:h-[520px]">
             <iframe
               key={activeKost?.id || 'full-map'}
               title="Peta Kost Interaktif"
@@ -133,8 +133,8 @@ export default function KostMapSection({ kosts, onSelectDetail, fullPage = false
               loading="lazy"
             />
             {activeKost && (
-              <div className="absolute right-4 bottom-4 left-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:left-auto sm:w-80">
-                <div className="min-w-0">
+              <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white/95 p-2.5 shadow-lg backdrop-blur sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-80 sm:p-3">
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-extrabold text-slate-900">
                     {activeKost.name}
                   </p>

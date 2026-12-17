@@ -933,7 +933,7 @@ export default function App() {
         </div>
       )}
       {/* Footer */}
-      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 pb-24 text-xs text-purple-100 lg:pb-7">
+      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 pb-32 text-xs text-purple-100 lg:pb-7">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#5B21B6]">
