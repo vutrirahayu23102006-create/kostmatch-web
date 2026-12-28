@@ -474,11 +474,34 @@ app.get('/api/surveys', async (_req, res) => {
 app.post('/api/surveys', requireAuth, async (req, res) => {
   try {
     const { kostId, kostName, applicantName, applicantEmail, date, time, notes } = req.body;
+    const [[kostRow]] = await pool.execute(
+      'SELECT id, name, status, available_rooms FROM kosts WHERE id = ? LIMIT 1',
+      [kostId]
+    );
+    if (!kostRow) {
+      return res.status(404).json({ ok: false, message: 'Data kost tidak ditemukan.' });
+    }
+    if (kostRow.status !== 'READY' || Number(kostRow.available_rooms) <= 0) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Kamar penuh. Pengajuan jadwal survey tidak tersedia untuk kost ini.',
+      });
+    }
+
     const id = `srv-${Date.now()}`;
     await pool.execute(
       `INSERT INTO surveys (id, kost_id, kost_name, applicant_name, applicant_email, date, time, notes, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu')`,
-      [id, kostId, kostName, applicantName, applicantEmail || req.user?.email || '', date, time, notes || '']
+      [
+        id,
+        kostId,
+        kostName || kostRow.name,
+        applicantName,
+        applicantEmail || req.user?.email || '',
+        date,
+        time,
+        notes || '',
+      ]
     );
 
     res.status(201).json({

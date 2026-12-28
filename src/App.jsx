@@ -20,7 +20,8 @@ import ProfileModal from './components/ProfileModal';
 
 const STORAGE_CURRENT_USER_KEY = 'kostmatch_current_user_v1';
 const STORAGE_TOKEN_KEY = 'kostmatch_token_v1';
-const STORAGE_FAVORITES_KEY = 'kostmatch_favorites_v1';
+const STORAGE_FAVORITES_PREFIX = 'kostmatch_favorites_v2_';
+const STORAGE_COMPARE_PREFIX = 'kostmatch_compare_v2_';
 const STORAGE_SETTINGS_KEY = 'kostmatch_settings_v1';
 
 const DEFAULT_SETTINGS = {
@@ -30,21 +31,26 @@ const DEFAULT_SETTINGS = {
   showChatbot: true,
 };
 
+function getListStorageKey(prefix, userObj) {
+  return `${prefix}${userObj?.id || 'guest'}`;
+}
+
+function loadUserList(prefix, userObj) {
+  try {
+    const raw = localStorage.getItem(getListStorageKey(prefix, userObj));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function loadStoredSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
     return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
-  }
-}
-
-function loadStoredFavorites() {
-  try {
-    const raw = localStorage.getItem(STORAGE_FAVORITES_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
   }
 }
 
@@ -90,8 +96,12 @@ export default function App() {
   const [sortBy, setSortBy] = useState('default');
   const [onlyReady, setOnlyReady] = useState(() => loadStoredSettings().defaultOnlyReady);
 
-  const [compareIds, setCompareIds] = useState(['kost-1', 'kost-2']);
-  const [favoriteIds, setFavoriteIds] = useState(loadStoredFavorites);
+  const [compareIds, setCompareIds] = useState(() =>
+    loadUserList(STORAGE_COMPARE_PREFIX, loadStoredCurrentUser())
+  );
+  const [favoriteIds, setFavoriteIds] = useState(() =>
+    loadUserList(STORAGE_FAVORITES_PREFIX, loadStoredCurrentUser())
+  );
   const [detailKostId, setDetailKostId] = useState(null);
   const [matcherOpen, setMatcherOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -203,12 +213,19 @@ export default function App() {
       } else {
         localStorage.removeItem(STORAGE_TOKEN_KEY);
       }
-      localStorage.setItem(STORAGE_FAVORITES_KEY, JSON.stringify(favoriteIds));
+      localStorage.setItem(
+        getListStorageKey(STORAGE_FAVORITES_PREFIX, user),
+        JSON.stringify(favoriteIds)
+      );
+      localStorage.setItem(
+        getListStorageKey(STORAGE_COMPARE_PREFIX, user),
+        JSON.stringify(compareIds)
+      );
       localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
     } catch {
       // ignore
     }
-  }, [user, token, favoriteIds, settings]);
+  }, [user, token, favoriteIds, compareIds, settings]);
 
   function authHeaders(extra = {}) {
     return token ? { Authorization: `Bearer ${token}`, ...extra } : extra;
@@ -294,6 +311,8 @@ export default function App() {
       if (!res.ok) return { ok: false, message: data.message };
       setUser(data.user);
       setToken(data.token || '');
+      setFavoriteIds(loadUserList(STORAGE_FAVORITES_PREFIX, data.user));
+      setCompareIds(loadUserList(STORAGE_COMPARE_PREFIX, data.user));
       showToast(`✓ Selamat datang kembali, ${data.user.name}!`);
       if (data.user.role === 'owner' && authModalState.notice) setActiveTab('owner');
       if (data.user.role === 'admin') setActiveTab('admin');
@@ -307,6 +326,8 @@ export default function App() {
       return { ok: false, message: 'Email atau kata sandi salah.' };
     }
     setUser(found);
+    setFavoriteIds(loadUserList(STORAGE_FAVORITES_PREFIX, found));
+    setCompareIds(loadUserList(STORAGE_COMPARE_PREFIX, found));
     showToast(`✓ Selamat datang, ${found.name}!`);
     if (found.role === 'owner' && authModalState.notice) setActiveTab('owner');
     return { ok: true };
@@ -323,6 +344,8 @@ export default function App() {
       if (!res.ok) return { ok: false, message: data.message };
       setUser(data.user);
       setToken(data.token || '');
+      setFavoriteIds([]);
+      setCompareIds([]);
       showToast(`✓ Akun ${data.user.name} berhasil dibuat!`);
       if (data.user.role === 'owner') setActiveTab('owner');
       refreshAllFromApi();
@@ -331,16 +354,39 @@ export default function App() {
 
     const newUser = { id: `usr-${Date.now()}`, name, email, role, whatsapp };
     setUser(newUser);
+    setFavoriteIds([]);
+    setCompareIds([]);
     showToast(`✓ Akun ${name} berhasil dibuat!`);
     if (role === 'owner') setActiveTab('owner');
     return { ok: true };
   }
 
   function handleLogout() {
+    // Simpan daftar milik user yang sedang logout ke key masing-masing, lalu reset tampilan & guest key
+    try {
+      if (user) {
+        localStorage.setItem(
+          getListStorageKey(STORAGE_FAVORITES_PREFIX, user),
+          JSON.stringify(favoriteIds)
+        );
+        localStorage.setItem(
+          getListStorageKey(STORAGE_COMPARE_PREFIX, user),
+          JSON.stringify(compareIds)
+        );
+      }
+      localStorage.removeItem(`${STORAGE_FAVORITES_PREFIX}guest`);
+      localStorage.removeItem(`${STORAGE_COMPARE_PREFIX}guest`);
+    } catch {
+      // ignore
+    }
     setUser(null);
     setToken('');
+    setFavoriteIds([]);
+    setCompareIds([]);
+    setDetailKostId(null);
+    setProfileOpen(false);
     showToast('✓ Anda telah keluar dari akun');
-    if (activeTab === 'owner' || activeTab === 'admin') {
+    if (activeTab === 'owner' || activeTab === 'admin' || activeTab === 'favorites' || activeTab === 'compare' || activeTab === 'surveys' || activeTab === 'mykost') {
       setActiveTab('explore');
     }
   }
@@ -424,6 +470,20 @@ export default function App() {
   }
 
   async function handleSubmitSurvey(payload) {
+    if (!user) {
+      handleOpenAuth(
+        'login',
+        'seeker',
+        'Masuk atau buat akun terlebih dahulu untuk mengajukan jadwal survey.'
+      );
+      return;
+    }
+    const targetKost = kosts.find((k) => k.id === payload.kostId);
+    if (targetKost && (targetKost.status !== 'READY' || Number(targetKost.availableRooms) <= 0)) {
+      showToast('Kamar penuh. Tidak dapat mengajukan jadwal survey.');
+      return;
+    }
+
     if (apiOnline) {
       const res = await fetch('/api/surveys', {
         method: 'POST',
@@ -437,6 +497,9 @@ export default function App() {
         refreshAllFromApi();
         return;
       }
+      const errData = await res.json().catch(() => ({}));
+      showToast(errData.message || 'Gagal mengajukan jadwal survey.');
+      return;
     }
     setSurveys((prev) => [{ id: `srv-${Date.now()}`, ...payload, status: 'Menunggu' }, ...prev]);
     showToast('✓ Pengajuan jadwal survey terkirim!');
@@ -949,6 +1012,7 @@ export default function App() {
       </main>
 
       <KostDetailModal
+        key={detailKost?.id || 'closed'}
         kost={detailKost}
         isFavorite={detailKost ? favoriteIds.includes(detailKost.id) : false}
         isCompared={detailKost ? compareIds.includes(detailKost.id) : false}
@@ -1005,7 +1069,7 @@ export default function App() {
       />
 
       {toastMsg && (
-        <div className="fixed top-18 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900/90 px-4 py-2 text-xs font-bold text-white shadow-lg backdrop-blur">
+        <div className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900/90 px-4 py-2 text-xs font-bold text-white shadow-lg backdrop-blur">
           {toastMsg}
         </div>
       )}
@@ -1022,22 +1086,32 @@ export default function App() {
 
       {/* Floating Compare Bar */}
       {activeTab === 'explore' && comparedKosts.length > 0 && (
-        <div className="fixed bottom-18 left-3 z-30 flex items-center gap-2 rounded-2xl border border-purple-200 bg-white/95 px-2.5 py-2 shadow-xl backdrop-blur lg:bottom-5 lg:left-5 lg:px-4 lg:py-2.5">
-          <div className="hidden items-center gap-1.5 text-xs font-bold text-slate-700 lg:flex">
-            <GitCompare className="h-4 w-4 text-[#5B21B6]" />
-            <span>{comparedKosts.map((k) => k.name).join(' vs ')}</span>
+        <div className="fixed bottom-18 left-3 z-30 flex items-center gap-1.5 rounded-full border border-purple-200 bg-white/95 p-1.5 shadow-xl backdrop-blur lg:bottom-5 lg:left-5 lg:gap-2 lg:rounded-2xl lg:px-3.5 lg:py-2">
+          <div className="hidden max-w-[260px] items-center gap-1.5 truncate text-xs font-bold text-slate-700 lg:flex">
+            <GitCompare className="h-4 w-4 shrink-0 text-[#5B21B6]" />
+            <span className="truncate">{comparedKosts.map((k) => k.name).join(' vs ')}</span>
           </div>
           <button
+            type="button"
             onClick={() => setActiveTab('compare')}
-            className="flex items-center gap-1.5 rounded-xl bg-[#5B21B6] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#4C1D95]"
+            className="flex items-center gap-1.5 rounded-full bg-[#5B21B6] px-3 py-1.5 text-[11px] font-bold whitespace-nowrap text-white transition hover:bg-[#4C1D95] lg:rounded-xl lg:text-xs"
           >
             <GitCompare className="h-3.5 w-3.5 lg:hidden" />
             Bandingkan ({comparedKosts.length}/3)
           </button>
+          <button
+            type="button"
+            onClick={() => setCompareIds([])}
+            aria-label="Kosongkan perbandingan"
+            title="Kosongkan perbandingan"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
       {/* Footer */}
-      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 pb-32 text-xs text-purple-100 lg:pb-7">
+      <footer className="mt-14 bg-gradient-to-r from-[#4C1D95] to-[#6D28D9] py-7 pb-36 text-xs text-purple-100 lg:pb-24">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#5B21B6]">

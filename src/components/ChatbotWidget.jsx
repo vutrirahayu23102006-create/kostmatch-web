@@ -300,11 +300,13 @@ export default function ChatbotWidget({ kosts, faqs = [], onSelectKost }) {
 
       {/* Floating Bubble */}
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-full bg-[#5B21B6] px-3.5 py-2.5 text-xs font-bold text-white shadow-lg transition hover:scale-105 hover:bg-[#4C1D95] sm:gap-2 sm:px-4 sm:py-3 sm:text-sm"
+        aria-label={open ? 'Tutup Chat Asisten' : 'Tanya Asisten'}
+        className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#5B21B6] px-3 text-xs font-bold text-white shadow-lg transition hover:scale-105 hover:bg-[#4C1D95] lg:h-auto lg:gap-2 lg:px-4 lg:py-3 lg:text-sm"
       >
-        <MessageSquare className="h-4 w-4 text-amber-200 sm:h-5 sm:w-5" />
-        <span>{open ? 'Tutup Chat' : 'Tanya Asisten'}</span>
+        <MessageSquare className="h-5 w-5 text-amber-200" />
+        <span className="hidden lg:inline">{open ? 'Tutup Chat' : 'Tanya Asisten'}</span>
       </button>
     </div>
   );

@@ -59,6 +59,7 @@ export default function KostDetailModal({
 
   const isVerifiedForThisKost =
     Boolean(user) && Boolean(verifiedTenants[`${kost.id}:${user.name}`]);
+  const isRoomFull = kost.status !== 'READY' || Number(kost.availableRooms) <= 0;
 
   const waterFee = kost.waterFee || 0;
   const extraElecTotal = extraElectronicsCount * kost.extraElectronicsFee;
@@ -120,7 +121,7 @@ export default function KostDetailModal({
 
   function handleSurveySubmit(e) {
     e.preventDefault();
-    if (!surveyName.trim()) return;
+    if (isRoomFull || !user || !surveyName.trim()) return;
     onSubmitSurvey({
       kostId: kost.id,
       kostName: kost.name,
@@ -671,7 +672,23 @@ export default function KostDetailModal({
                 saat cocok di lokasi.
               </p>
 
-              {!user ? (
+              {isRoomFull ? (
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-100 p-4 text-center">
+                  <Lock className="mx-auto h-6 w-6 text-slate-400" />
+                  <p className="mt-2 text-sm font-bold text-slate-700">Kamar Penuh</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Saat ini tidak ada kamar kosong tersedia di {kost.name}. Pengajuan
+                    jadwal survey dinonaktifkan sementara.
+                  </p>
+                  <button
+                    type="button"
+                    disabled
+                    className="mt-3 w-full cursor-not-allowed rounded-xl bg-slate-300 px-4 py-2.5 text-xs font-bold text-slate-600"
+                  >
+                    Kamar Penuh — Tidak Dapat Survey
+                  </button>
+                </div>
+              ) : !user ? (
                 <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50/70 p-4 text-center">
                   <Lock className="mx-auto h-6 w-6 text-[#5B21B6]" />
                   <p className="mt-2 text-xs font-semibold text-slate-700">

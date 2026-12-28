@@ -64,7 +64,7 @@ export const INITIAL_KOSTS = [
   {
     id: 'kost-1',
     name: 'Kost Harmoni Kampus',
-    area: 'Dekat Gerbang Utama Kampus (350m)',
+    area: 'Dekat Gerbang Utama Kampus (~100m)',
     gender: 'Campur',
     status: 'READY',
     availableRooms: 2,
@@ -133,7 +133,7 @@ export const INITIAL_KOSTS = [
   {
     id: 'kost-2',
     name: 'Kost Tenang Jaya',
-    area: 'Jl. Pendidikan No. 14 (500m dari Fakultas Teknik)',
+    area: 'Jl. Pendidikan No. 14 (~375m dari Kampus)',
     gender: 'Putri',
     status: 'READY',
     availableRooms: 3,
@@ -239,7 +239,7 @@ export const INITIAL_KOSTS = [
   {
     id: 'kost-4',
     name: 'Kost Serenity Residence',
-    area: 'Area Kota Lokal — 800m dari Kampus',
+    area: 'Area Kota Lokal — ~625m dari Kampus',
     gender: 'Campur',
     status: 'FILLED',
     availableRooms: 0,
