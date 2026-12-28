@@ -110,6 +110,15 @@ export default function MyKostView({
                 >
                   {k.status} • {k.availableRooms}/{k.totalRooms} Kamar
                 </span>
+                <span
+                  className={`absolute top-3 right-3 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    k.partnerVerified === false
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-white/90 text-emerald-700'
+                  }`}
+                >
+                  {k.partnerVerified === false ? 'Pending Admin' : '✓ Tayang'}
+                </span>
               </div>
               <div className="flex flex-1 flex-col p-4">
                 <h3 className="text-base font-extrabold text-slate-900">{k.name}</h3>

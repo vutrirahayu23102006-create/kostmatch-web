@@ -44,22 +44,39 @@ async function runTests() {
   assert.ok(kosts.length >= 4);
   console.log(`✓ Test 4: Data Kost tersedia (${kosts.length} kost) OK`);
 
-  // 5. Verified Review Access Control (SKPL-F09: non-penyewa harus diblokir 403)
-  const blockedRev = await fetch(`${BASE}/api/kosts/kost-1/reviews`, {
+  // 5. Verified Review Access Control (SKPL-F09: tamu ditolak 401, non-penyewa ditolak 403)
+  const guestRev = await fetch(`${BASE}/api/kosts/kost-1/reviews`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      author: 'Akun Bukan Penyewa',
       rating: 1,
       quietness: 1,
       cleanliness: 1,
-      comment: 'Spam review',
+      comment: 'Spam review tanpa login',
+    }),
+  });
+  assert.equal(guestRev.status, 401);
+
+  const blockedRev = await fetch(`${BASE}/api/kosts/kost-2/reviews`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${loginData.token}`,
+    },
+    body: JSON.stringify({
+      rating: 1,
+      quietness: 1,
+      cleanliness: 1,
+      comment: 'Review kost yang belum dihuni',
     }),
   });
   assert.equal(blockedRev.status, 403);
-  console.log('✓ Test 5: Pemblokiran review akun non-penyewa (HTTP 403) OK');
+  console.log('✓ Test 5: Pemblokiran review tamu (401) & akun non-penyewa (403) OK');
 
-  // 6. Survey Submit (wajib login) & Cancel Flow (SKPL-F07)
+  // 6. Survey Submit (wajib login), privasi GET /api/surveys & Cancel Flow (SKPL-F07)
+  const guestGetSrv = await fetch(`${BASE}/api/surveys`);
+  assert.equal(guestGetSrv.status, 401);
+
   const guestSrvRes = await fetch(`${BASE}/api/surveys`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -82,8 +99,7 @@ async function runTests() {
     body: JSON.stringify({
       kostId: 'kost-1',
       kostName: 'Kost Harmoni Kampus',
-      applicantName: 'Tester Rizky',
-      applicantEmail: 'rizky@test.id',
+      applicantName: 'Aulia Putri',
       date: '2026-12-25',
       time: '10:00',
       notes: 'Automated Black-Box Test',
@@ -93,13 +109,23 @@ async function runTests() {
   const createdSrv = await srvRes.json();
   assert.equal(createdSrv.status, 'Menunggu');
 
-  const cancelRes = await fetch(`${BASE}/api/surveys/${createdSrv.id}`, {
+  const guestCancelRes = await fetch(`${BASE}/api/surveys/${createdSrv.id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status: 'Dibatalkan' }),
   });
+  assert.equal(guestCancelRes.status, 401);
+
+  const cancelRes = await fetch(`${BASE}/api/surveys/${createdSrv.id}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${loginData.token}`,
+    },
+    body: JSON.stringify({ status: 'Dibatalkan' }),
+  });
   assert.equal(cancelRes.status, 200);
-  console.log('✓ Test 6: Alur pengajuan & pembatalan jadwal survey non-finansial OK');
+  console.log('✓ Test 6: Privasi survey, wajib login & alur batal jadwal survey OK');
 
   console.log('\nSemua 6 skenario pengujian otomatis BERHASIL!');
 }

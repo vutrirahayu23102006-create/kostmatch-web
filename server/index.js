@@ -114,7 +114,13 @@ async function mapKostRow(row) {
 
 // Health check
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, engine: 'mysql2 (XAMPP)', database: 'kostmatch_db', bcryptSaltRounds: 10 });
+  const isCloud = Boolean(process.env.MYSQL_URL || process.env.DATABASE_URL);
+  res.json({
+    ok: true,
+    engine: isCloud ? 'mysql2 (Cloud)' : 'mysql2 (Local)',
+    database: process.env.MYSQL_DATABASE || 'kostmatch_db',
+    bcryptSaltRounds: 10,
+  });
 });
 
 // SKPL-F01: Auth Register & Login (Bcrypt salt rounds = 10 + JWT)
@@ -242,10 +248,13 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       [normalizedEmail, otpCode, expiresAt]
     );
 
+    const exposeDemoOtp = process.env.EXPOSE_DEMO_OTP === 'true';
     res.json({
       ok: true,
-      message: 'Kode OTP reset kata sandi telah dibuat (berlaku 15 menit).',
-      demoOtp: otpCode,
+      message: exposeDemoOtp
+        ? 'Kode OTP reset kata sandi telah dibuat (berlaku 15 menit).'
+        : 'Kode OTP telah dibuat (berlaku 15 menit). Hubungi Administrator atau cek email terdaftar Anda.',
+      ...(exposeDemoOtp ? { demoOtp: otpCode } : {}),
     });
   } catch (err) {
     res.status(500).json({ ok: false, message: err.message });
@@ -283,10 +292,21 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
 });
 
-// Kosts (D2)
-app.get('/api/kosts', async (_req, res) => {
+// Kosts (D2) — Publik hanya melihat kost tervalidasi Admin (partner_verified = 1)
+// Pemilik melihat kost tervalidasi + kost miliknya sendiri (termasuk Pending)
+// Admin melihat semua kost
+app.get('/api/kosts', optionalAuth, async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM kosts ORDER BY created_at DESC');
+    let query = 'SELECT * FROM kosts WHERE partner_verified = 1 ORDER BY created_at DESC';
+    let params = [];
+    if (req.user?.role === 'admin') {
+      query = 'SELECT * FROM kosts ORDER BY created_at DESC';
+    } else if (req.user?.role === 'owner') {
+      query =
+        'SELECT * FROM kosts WHERE partner_verified = 1 OR owner_id = ? ORDER BY created_at DESC';
+      params = [req.user.id];
+    }
+    const [rows] = await pool.execute(query, params);
     const mapped = await Promise.all(rows.map(mapKostRow));
     res.json(mapped);
   } catch (err) {
@@ -297,8 +317,17 @@ app.get('/api/kosts', async (_req, res) => {
 app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, res) => {
   try {
     const k = req.body;
+    if (!String(k.name || '').trim() || !String(k.area || '').trim()) {
+      return res.status(400).json({ ok: false, message: 'Nama kost dan lokasi wajib diisi.' });
+    }
+    const whatsappClean = String(k.whatsapp || '').trim();
+    if (!whatsappClean) {
+      return res.status(400).json({ ok: false, message: 'Nomor WhatsApp pemilik wajib diisi.' });
+    }
+
     const id = `kost-${Date.now()}`;
     const status = Number(k.availableRooms) > 0 ? 'READY' : 'FILLED';
+    const initialVerified = req.user.role === 'admin' ? 1 : 0;
 
     const galleryArr =
       Array.isArray(k.gallery) && k.gallery.length > 0
@@ -318,15 +347,15 @@ app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, r
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
-        k.name,
-        k.area,
+        String(k.name).trim(),
+        String(k.area).trim(),
         k.gender || 'Campur',
         status,
         Number(k.availableRooms) || 1,
         Number(k.totalRooms) || 1,
         req.user.id,
         k.ownerName || req.user.name,
-        k.whatsapp || '081234567890',
+        whatsappClean,
         coverImage,
         Number(k.baseRent) || 0,
         Number(k.electricityEst) || 0,
@@ -341,7 +370,7 @@ app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, r
         JSON.stringify(galleryArr),
         Number(k.lat) || 5.2015,
         Number(k.lng) || 97.0635,
-        0,
+        initialVerified,
       ]
     );
 
@@ -450,10 +479,31 @@ app.delete('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (
   }
 });
 
-// Surveys (D3)
-app.get('/api/surveys', async (_req, res) => {
+// Surveys (D3) — Wajib login, data difilter sesuai peran agar privasi pengguna terjaga
+app.get('/api/surveys', requireAuth, async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM surveys ORDER BY created_at DESC');
+    let rows = [];
+    if (req.user.role === 'admin') {
+      const [allRows] = await pool.query('SELECT * FROM surveys ORDER BY created_at DESC');
+      rows = allRows;
+    } else if (req.user.role === 'owner') {
+      const [ownerRows] = await pool.execute(
+        `SELECT s.* FROM surveys s
+         INNER JOIN kosts k ON k.id = s.kost_id
+         WHERE k.owner_id = ?
+         ORDER BY s.created_at DESC`,
+        [req.user.id]
+      );
+      rows = ownerRows;
+    } else {
+      const [seekerRows] = await pool.execute(
+        `SELECT * FROM surveys
+         WHERE LOWER(applicant_email) = LOWER(?) OR LOWER(applicant_name) = LOWER(?)
+         ORDER BY created_at DESC`,
+        [req.user.email, req.user.name]
+      );
+      rows = seekerRows;
+    }
     res.json(
       rows.map((s) => ({
         id: s.id,
@@ -474,7 +524,7 @@ app.get('/api/surveys', async (_req, res) => {
 
 app.post('/api/surveys', requireAuth, async (req, res) => {
   try {
-    const { kostId, kostName, applicantName, applicantEmail, date, time, notes } = req.body;
+    const { kostId, kostName, applicantName, date, time, notes } = req.body;
     const [[kostRow]] = await pool.execute(
       'SELECT id, name, status, available_rooms FROM kosts WHERE id = ? LIMIT 1',
       [kostId]
@@ -489,6 +539,8 @@ app.post('/api/surveys', requireAuth, async (req, res) => {
       });
     }
 
+    const safeApplicantName = String(applicantName || req.user.name || '').trim();
+    const safeApplicantEmail = req.user.email;
     const id = `srv-${Date.now()}`;
     await pool.execute(
       `INSERT INTO surveys (id, kost_id, kost_name, applicant_name, applicant_email, date, time, notes, status)
@@ -497,8 +549,8 @@ app.post('/api/surveys', requireAuth, async (req, res) => {
         id,
         kostId,
         kostName || kostRow.name,
-        applicantName,
-        applicantEmail || req.user?.email || '',
+        safeApplicantName,
+        safeApplicantEmail,
         date,
         time,
         notes || '',
@@ -508,9 +560,9 @@ app.post('/api/surveys', requireAuth, async (req, res) => {
     res.status(201).json({
       id,
       kostId,
-      kostName,
-      applicantName,
-      applicantEmail: applicantEmail || req.user?.email || '',
+      kostName: kostName || kostRow.name,
+      applicantName: safeApplicantName,
+      applicantEmail: safeApplicantEmail,
       date,
       time,
       notes: notes || '',
@@ -521,18 +573,51 @@ app.post('/api/surveys', requireAuth, async (req, res) => {
   }
 });
 
-app.patch('/api/surveys/:id', optionalAuth, async (req, res) => {
+app.patch('/api/surveys/:id', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+    const allowedStatuses = ['Menunggu', 'Disetujui', 'Ditolak', 'Dibatalkan'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ ok: false, message: 'Status survey tidak valid.' });
+    }
+
+    const [[surveyRow]] = await pool.execute(
+      `SELECT s.*, k.owner_id
+       FROM surveys s
+       LEFT JOIN kosts k ON k.id = s.kost_id
+       WHERE s.id = ? LIMIT 1`,
+      [id]
+    );
+    if (!surveyRow) {
+      return res.status(404).json({ ok: false, message: 'Jadwal survey tidak ditemukan.' });
+    }
+
+    const isAdmin = req.user.role === 'admin';
+    const isOwnerOfKost = req.user.role === 'owner' && surveyRow.owner_id === req.user.id;
+    const isApplicant =
+      (surveyRow.applicant_email &&
+        surveyRow.applicant_email.toLowerCase() === req.user.email.toLowerCase()) ||
+      surveyRow.applicant_name.toLowerCase() === req.user.name.toLowerCase();
+
     if (status === 'Disetujui' || status === 'Ditolak') {
-      if (!req.user || !['owner', 'admin'].includes(req.user.role)) {
+      if (!isAdmin && !isOwnerOfKost) {
         return res.status(403).json({
           ok: false,
-          message: 'Hanya Pemilik Kost yang dapat menyetujui atau menolak jadwal survey.',
+          message: 'Hanya Pemilik Kost terkait atau Admin yang dapat menyetujui/menolak jadwal survey.',
         });
       }
+    } else if (status === 'Dibatalkan') {
+      if (!isAdmin && !isOwnerOfKost && !isApplicant) {
+        return res.status(403).json({
+          ok: false,
+          message: 'Anda hanya dapat membatalkan jadwal survey milik Anda sendiri.',
+        });
+      }
+    } else if (!isAdmin && !isOwnerOfKost) {
+      return res.status(403).json({ ok: false, message: 'Tidak memiliki izin mengubah status ini.' });
     }
+
     await pool.execute('UPDATE surveys SET status = ? WHERE id = ?', [status, id]);
     res.json({ ok: true, id, status });
   } catch (err) {
@@ -557,9 +642,21 @@ app.get('/api/verified-tenants', async (_req, res) => {
 app.post('/api/verified-tenants', requireAuth, requireRole('owner', 'admin'), async (req, res) => {
   try {
     const { kostId, tenantName } = req.body;
+    const [[kostRow]] = await pool.execute('SELECT id, owner_id FROM kosts WHERE id = ? LIMIT 1', [
+      kostId,
+    ]);
+    if (!kostRow) {
+      return res.status(404).json({ ok: false, message: 'Kost tidak ditemukan.' });
+    }
+    if (req.user.role === 'owner' && kostRow.owner_id !== req.user.id) {
+      return res.status(403).json({
+        ok: false,
+        message: 'Anda hanya dapat mengesahkan penyewa pada properti kost milik Anda sendiri.',
+      });
+    }
     await pool.execute(
       'INSERT IGNORE INTO verified_tenants (kost_id, tenant_name) VALUES (?, ?)',
-      [kostId, tenantName]
+      [kostId, String(tenantName || '').trim()]
     );
     res.status(201).json({ ok: true });
   } catch (err) {
@@ -567,13 +664,15 @@ app.post('/api/verified-tenants', requireAuth, requireRole('owner', 'admin'), as
   }
 });
 
-app.post('/api/kosts/:id/reviews', async (req, res) => {
+app.post('/api/kosts/:id/reviews', requireAuth, async (req, res) => {
   try {
     const { id: kostId } = req.params;
-    const { author, rating, quietness, cleanliness, security, ownerResponse, comment } = req.body;
+    const { rating, quietness, cleanliness, security, ownerResponse, comment } = req.body;
+    // Ambil identitas penulis langsung dari JWT (tidak dapat dipalsukan)
+    const author = req.user.name;
 
     const [vtRows] = await pool.execute(
-      'SELECT 1 FROM verified_tenants WHERE kost_id = ? AND tenant_name = ?',
+      'SELECT 1 FROM verified_tenants WHERE kost_id = ? AND LOWER(tenant_name) = LOWER(?)',
       [kostId, author]
     );
 
@@ -731,10 +830,10 @@ if (fs.existsSync(distDir)) {
 initDatabase()
   .then(() => {
     app.listen(PORT, () => {
-      console.log(`KostMatch API (MySQL XAMPP) running at http://localhost:${PORT}`);
+      console.log(`KostMatch API (MySQL) running at http://localhost:${PORT}`);
     });
   })
   .catch((err) => {
-    console.error('Gagal terhubung ke MySQL XAMPP:', err.message);
+    console.error('Gagal terhubung ke MySQL:', err.message);
     process.exit(1);
   });

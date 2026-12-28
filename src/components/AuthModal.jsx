@@ -241,9 +241,14 @@ export default function AuthModal({
               </form>
             ) : (
               <form onSubmit={handleResetPassword} className="space-y-3.5">
-                {demoOtpHint && (
+                {demoOtpHint ? (
                   <div className="rounded-xl border border-purple-200 bg-purple-50 p-3 text-xs text-[#5B21B6]">
                     Kode OTP Reset kamu: <strong className="text-sm">{demoOtpHint}</strong>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Kode OTP 6 digit telah dibuat (berlaku 15 menit). Silakan cek email
+                    terdaftar atau hubungi Administrator KostMatch.
                   </div>
                 )}
                 <div>

@@ -122,25 +122,33 @@ export default function App() {
     notice: '',
   });
 
-  async function refreshAllFromApi() {
+  async function refreshAllFromApi(overrideToken) {
+    const activeToken = overrideToken !== undefined ? overrideToken : token;
+    const headers = activeToken ? { Authorization: `Bearer ${activeToken}` } : {};
     try {
       const healthRes = await fetch('/api/health');
       if (!healthRes.ok) return;
       setApiOnline(true);
 
-      const [kostsRes, surveysRes, vtRes, faqsRes, metricsRes] = await Promise.all([
-        fetch('/api/kosts'),
-        fetch('/api/surveys'),
+      const reqs = [
+        fetch('/api/kosts', { headers }),
+        activeToken ? fetch('/api/surveys', { headers }) : Promise.resolve(null),
         fetch('/api/verified-tenants'),
         fetch('/api/faqs'),
         fetch('/api/admin/metrics'),
-      ]);
+      ];
 
-      if (kostsRes.ok) setKosts(await kostsRes.json());
-      if (surveysRes.ok) setSurveys(await surveysRes.json());
-      if (vtRes.ok) setVerifiedTenants(await vtRes.json());
-      if (faqsRes.ok) setFaqs(await faqsRes.json());
-      if (metricsRes.ok) setAdminMetrics(await metricsRes.json());
+      const [kostsRes, surveysRes, vtRes, faqsRes, metricsRes] = await Promise.all(reqs);
+
+      if (kostsRes?.ok) setKosts(await kostsRes.json());
+      if (surveysRes?.ok) {
+        setSurveys(await surveysRes.json());
+      } else if (!activeToken) {
+        setSurveys([]);
+      }
+      if (vtRes?.ok) setVerifiedTenants(await vtRes.json());
+      if (faqsRes?.ok) setFaqs(await faqsRes.json());
+      if (metricsRes?.ok) setAdminMetrics(await metricsRes.json());
     } catch {
       setApiOnline(false);
     }
@@ -148,6 +156,9 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    const initialToken = loadStoredToken();
+    const headers = initialToken ? { Authorization: `Bearer ${initialToken}` } : {};
+
     async function loadInitialData() {
       try {
         const healthRes = await fetch('/api/health');
@@ -155,19 +166,23 @@ export default function App() {
         setApiOnline(true);
 
         const [kostsRes, surveysRes, vtRes, faqsRes, metricsRes] = await Promise.all([
-          fetch('/api/kosts'),
-          fetch('/api/surveys'),
+          fetch('/api/kosts', { headers }),
+          initialToken ? fetch('/api/surveys', { headers }) : Promise.resolve(null),
           fetch('/api/verified-tenants'),
           fetch('/api/faqs'),
           fetch('/api/admin/metrics'),
         ]);
 
         if (cancelled) return;
-        if (kostsRes.ok) setKosts(await kostsRes.json());
-        if (surveysRes.ok) setSurveys(await surveysRes.json());
-        if (vtRes.ok) setVerifiedTenants(await vtRes.json());
-        if (faqsRes.ok) setFaqs(await faqsRes.json());
-        if (metricsRes.ok) setAdminMetrics(await metricsRes.json());
+        if (kostsRes?.ok) setKosts(await kostsRes.json());
+        if (surveysRes?.ok) {
+          setSurveys(await surveysRes.json());
+        } else if (!initialToken) {
+          setSurveys([]);
+        }
+        if (vtRes?.ok) setVerifiedTenants(await vtRes.json());
+        if (faqsRes?.ok) setFaqs(await faqsRes.json());
+        if (metricsRes?.ok) setAdminMetrics(await metricsRes.json());
       } catch {
         if (!cancelled) setApiOnline(false);
       }
@@ -231,8 +246,14 @@ export default function App() {
     return token ? { Authorization: `Bearer ${token}`, ...extra } : extra;
   }
 
+  // Kost yang tampil ke publik hanya yang sudah tervalidasi Admin (partnerVerified !== false)
+  const publicKosts = useMemo(
+    () => kosts.filter((k) => k.partnerVerified !== false),
+    [kosts]
+  );
+
   const filteredKosts = useMemo(() => {
-    const list = kosts.filter((kost) => {
+    const list = publicKosts.filter((kost) => {
       if (onlyReady && kost.status !== 'READY') return false;
       if (selectedGender !== 'Semua' && kost.gender !== selectedGender) return false;
 
@@ -270,7 +291,7 @@ export default function App() {
       return [...list].sort((a, b) => avg(b) - avg(a));
     }
     return list;
-  }, [kosts, onlyReady, selectedGender, priceRange, maxDistance, sortBy, searchQuery, selectedFilters]);
+  }, [publicKosts, onlyReady, selectedGender, priceRange, maxDistance, sortBy, searchQuery, selectedFilters]);
 
   const comparedKosts = useMemo(
     () => kosts.filter((k) => compareIds.includes(k.id)),
@@ -313,6 +334,7 @@ export default function App() {
       setToken(data.token || '');
       setFavoriteIds(loadUserList(STORAGE_FAVORITES_PREFIX, data.user));
       setCompareIds(loadUserList(STORAGE_COMPARE_PREFIX, data.user));
+      refreshAllFromApi(data.token || '');
       showToast(`✓ Selamat datang kembali, ${data.user.name}!`);
       if (data.user.role === 'owner' && authModalState.notice) setActiveTab('owner');
       if (data.user.role === 'admin') setActiveTab('admin');
@@ -348,7 +370,7 @@ export default function App() {
       setCompareIds([]);
       showToast(`✓ Akun ${data.user.name} berhasil dibuat!`);
       if (data.user.role === 'owner') setActiveTab('owner');
-      refreshAllFromApi();
+      refreshAllFromApi(data.token || '');
       return { ok: true };
     }
 
@@ -383,8 +405,11 @@ export default function App() {
     setToken('');
     setFavoriteIds([]);
     setCompareIds([]);
+    setSurveys([]);
+    setAdminUsers([]);
     setDetailKostId(null);
     setProfileOpen(false);
+    if (apiOnline) refreshAllFromApi('');
     showToast('✓ Anda telah keluar dari akun');
     if (activeTab === 'owner' || activeTab === 'admin' || activeTab === 'favorites' || activeTab === 'compare' || activeTab === 'surveys' || activeTab === 'mykost') {
       setActiveTab('explore');
@@ -576,7 +601,11 @@ export default function App() {
         if (res.ok) {
           const created = await res.json();
           setKosts((prev) => [created, ...prev]);
-          showToast('✓ Kost berhasil di-upload & dipublikasikan!');
+          showToast(
+            created.partnerVerified
+              ? '✓ Kost berhasil di-upload & langsung tayang!'
+              : '✓ Kost berhasil di-upload! Menunggu validasi Admin sebelum tampil ke publik.'
+          );
           refreshAllFromApi();
           return { ok: true };
         }
@@ -604,11 +633,16 @@ export default function App() {
       powerWatt: newKostData.lifestyle.listrikInclude ? '900 VA (Include)' : '1300 VA (Token)',
       rules: ['Aturan disesuaikan dengan preferensi gaya hidup kost'],
       facilities: ['WiFi', 'Kamar Mandi Dalam', 'Dapur Bersama'],
+      partnerVerified: user?.role === 'admin',
       reviews: [],
       ...newKostData,
     };
     setKosts((prev) => [newKost, ...prev]);
-    showToast('✓ Kost berhasil ditambahkan (mode lokal)!');
+    showToast(
+      user?.role === 'admin'
+        ? '✓ Kost berhasil ditambahkan (mode lokal)!'
+        : '✓ Kost berhasil ditambahkan & menunggu validasi Admin.'
+    );
     return { ok: true };
   }
 
@@ -628,7 +662,7 @@ export default function App() {
     if (apiOnline) {
       const res = await fetch(`/api/kosts/${kostId}/reviews`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(review),
       });
       if (res.ok) {
@@ -638,9 +672,13 @@ export default function App() {
             k.id === kostId ? { ...k, reviews: [created, ...k.reviews] } : k
           )
         );
+        showToast('✓ Ulasan terverifikasi berhasil dikirim!');
         refreshAllFromApi();
         return;
       }
+      const err = await res.json().catch(() => ({}));
+      showToast(err.message || 'Gagal mengirim ulasan.');
+      return;
     }
 
     const newReview = {
@@ -733,7 +771,7 @@ export default function App() {
             <HeroBanner
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
-              totalKosts={kosts.length}
+              totalKosts={publicKosts.length}
             />
 
             {/* Quick Lifestyle Pill Bar */}
@@ -945,7 +983,7 @@ export default function App() {
 
             {/* Bagian Peta Lokasi Kost */}
             <KostMapSection
-              kosts={filteredKosts.length > 0 ? filteredKosts : kosts}
+              kosts={filteredKosts.length > 0 ? filteredKosts : publicKosts}
               onSelectDetail={(k) => setDetailKostId(k.id)}
             />
           </div>
@@ -953,7 +991,7 @@ export default function App() {
 
         {activeTab === 'map' && (
           <KostMapSection
-            kosts={kosts}
+            kosts={publicKosts}
             fullPage
             onSelectDetail={(k) => setDetailKostId(k.id)}
           />
@@ -1092,7 +1130,7 @@ export default function App() {
       <LifestyleMatcherModal
         open={matcherOpen}
         onClose={() => setMatcherOpen(false)}
-        kosts={kosts}
+        kosts={publicKosts}
         onSelectDetail={(k) => setDetailKostId(k.id)}
       />
 
@@ -1105,7 +1143,7 @@ export default function App() {
       {settings.showChatbot !== false && (
         <div className={activeTab === 'compare' ? 'hidden lg:block' : ''}>
           <ChatbotWidget
-            kosts={kosts}
+            kosts={publicKosts}
             faqs={faqs}
             onSelectKost={(k) => setDetailKostId(k.id)}
           />

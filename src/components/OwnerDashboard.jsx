@@ -8,8 +8,14 @@ import {
   X,
   UserCheck,
   PlusCircle,
+  MapPin,
 } from 'lucide-react';
-import { LIFESTYLE_FILTERS, formatRupiah } from '../data/mockKosts';
+import {
+  CAMPUS_CENTER,
+  LIFESTYLE_FILTERS,
+  formatRupiah,
+  getDistanceMetersFromCampus,
+} from '../data/mockKosts';
 
 export default function OwnerDashboard({
   kosts,
@@ -43,7 +49,11 @@ export default function OwnerDashboard({
     'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80',
   ]);
   const [newPhotoUrlInput, setNewPhotoUrlInput] = useState('');
-  const [newWhatsapp, setNewWhatsapp] = useState(user?.whatsapp || '081234567890');
+  const [newWhatsapp, setNewWhatsapp] = useState(user?.whatsapp || '');
+  const [newLat, setNewLat] = useState(CAMPUS_CENTER.lat);
+  const [newLng, setNewLng] = useState(CAMPUS_CENTER.lng);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [newLifestyle, setNewLifestyle] = useState({
     petFriendly: false,
     bebasJamMalam: true,
@@ -127,6 +137,10 @@ export default function OwnerDashboard({
       setAddFormError('Nama kost dan lokasi wajib diisi.');
       return;
     }
+    if (!newWhatsapp.trim()) {
+      setAddFormError('Nomor WhatsApp aktif pemilik wajib diisi.');
+      return;
+    }
     setSubmittingKost(true);
     try {
       const result = await onAddKost({
@@ -143,7 +157,9 @@ export default function OwnerDashboard({
         image: newGallery[0] || '',
         gallery: newGallery,
         ownerName: user?.name || 'Pemilik Kost',
-        whatsapp: newWhatsapp.trim() || '081234567890',
+        whatsapp: newWhatsapp.trim(),
+        lat: Number(newLat) || CAMPUS_CENTER.lat,
+        lng: Number(newLng) || CAMPUS_CENTER.lng,
         lifestyle: newLifestyle,
       });
       if (result && result.ok === false) {
@@ -268,6 +284,7 @@ export default function OwnerDashboard({
               <input
                 type="tel"
                 required
+                placeholder="Contoh: 081234567890"
                 value={newWhatsapp}
                 onChange={(e) => setNewWhatsapp(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -333,6 +350,65 @@ export default function OwnerDashboard({
                 />
               </div>
             </label>
+            <div className="rounded-xl border border-purple-200/80 bg-purple-50/50 p-3 text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-[#5B21B6]">
+                  <MapPin className="h-4 w-4" />
+                  Titik Peta Lokasi Kost (Perkiraan jarak:{' '}
+                  <strong>~{getDistanceMetersFromCampus(newLat, newLng)}m dari kampus</strong>)
+                </span>
+                <button
+                  type="button"
+                  disabled={locatingGps}
+                  onClick={() => {
+                    if (!navigator.geolocation) {
+                      setAddFormError('Browser tidak mendukung GPS. Isi koordinat manual.');
+                      return;
+                    }
+                    setLocatingGps(true);
+                    navigator.geolocation.getCurrentPosition(
+                      (pos) => {
+                        setNewLat(Number(pos.coords.latitude.toFixed(6)));
+                        setNewLng(Number(pos.coords.longitude.toFixed(6)));
+                        setLocatingGps(false);
+                      },
+                      () => {
+                        setAddFormError('Gagal mengambil lokasi GPS. Pastikan izin lokasi aktif.');
+                        setLocatingGps(false);
+                      }
+                    );
+                  }}
+                  className="rounded-lg border border-[#5B21B6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#5B21B6] hover:bg-purple-100 disabled:opacity-60"
+                >
+                  {locatingGps ? 'Mencari GPS...' : '📍 Pakai Lokasi GPS Saya'}
+                </button>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Latitude
+                  <input
+                    type="number"
+                    step="0.0001"
+                    value={newLat}
+                    onChange={(e) => setNewLat(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Longitude
+                  <input
+                    type="number"
+                    step="0.0001"
+                    value={newLng}
+                    onChange={(e) => setNewLng(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </label>
+              </div>
+              <p className="mt-1.5 text-[11px] font-normal text-slate-500">
+                Kost baru yang di-upload pemilik akan berstatus <strong>Menunggu Validasi Admin</strong> terlebih dahulu sebelum tampil ke publik.
+              </p>
+            </div>
             <div className="text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
               <span>Galeri Foto Kamar (maks. 5 foto — Upload dari Galeri atau URL)</span>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -622,7 +698,20 @@ export default function OwnerDashboard({
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-bold text-[#5B21B6]">{kost.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-[#5B21B6]">{kost.name}</p>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        kost.partnerVerified === false
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {kost.partnerVerified === false
+                        ? 'Menunggu Validasi Admin'
+                        : '✓ Tayang Publik'}
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-500">
                     Total Estimasi Bulanan:{' '}
                     <strong className="text-emerald-600">
@@ -832,19 +921,36 @@ export default function OwnerDashboard({
                         className="hidden"
                       />
                     </label>
-                    {onDeleteKost && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`Hapus kost "${kost.name}" secara permanen?`)) {
-                            onDeleteKost(kost.id);
-                          }
-                        }}
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
-                      >
-                        Hapus Kost
-                      </button>
-                    )}
+                    {onDeleteKost &&
+                      (confirmDeleteId === kost.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmDeleteId(null);
+                              onDeleteKost(kost.id);
+                            }}
+                            className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                          >
+                            Ya, Hapus
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-600"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(kost.id)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
+                        >
+                          Hapus Kost
+                        </button>
+                      ))}
                   </div>
                 </div>
 

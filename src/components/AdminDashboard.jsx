@@ -26,6 +26,7 @@ export default function AdminDashboard({
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('owner'); // owner | all | seeker
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const filteredUsers = usersList.filter(
     (u) => userRoleFilter === 'all' || u.role === userRoleFilter
@@ -303,18 +304,37 @@ export default function AdminDashboard({
                   >
                     {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
                   </button>
-                  <button
-                    onClick={() => {
-                      if (window.confirm(`Hapus postingan "${k.name}" secara permanen?`)) {
-                        onDeleteKost?.(k.id);
-                      }
-                    }}
-                    title="Hapus Kost"
-                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Hapus
-                  </button>
+                  {confirmDeleteId === k.id ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          onDeleteKost?.(k.id);
+                        }}
+                        className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white"
+                      >
+                        Ya, Hapus
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-600"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(k.id)}
+                      title="Hapus Kost"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Hapus
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -366,18 +386,37 @@ export default function AdminDashboard({
                         >
                           {verified ? 'Cabut Validasi' : 'Validasi Mitra'}
                         </button>
-                        <button
-                          onClick={() => {
-                            if (window.confirm(`Hapus postingan "${k.name}" secara permanen?`)) {
-                              onDeleteKost?.(k.id);
-                            }
-                          }}
-                          title="Hapus Kost"
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Hapus
-                        </button>
+                        {confirmDeleteId === k.id ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                onDeleteKost?.(k.id);
+                              }}
+                              className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700"
+                            >
+                              Ya, Hapus
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-600"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(k.id)}
+                            title="Hapus Kost"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Hapus
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
