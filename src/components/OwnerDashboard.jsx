@@ -406,7 +406,7 @@ export default function OwnerDashboard({
                 </label>
               </div>
               <p className="mt-1.5 text-[11px] font-normal text-slate-500">
-                Kost baru yang di-upload pemilik akan berstatus <strong>Menunggu Validasi Admin</strong> terlebih dahulu sebelum tampil ke publik.
+                Kost baru langsung tayang di Beranda &amp; Peta (tanpa centang biru) sambil menunggu validasi dari Admin.
               </p>
             </div>
             <div className="text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
@@ -708,8 +708,8 @@ export default function OwnerDashboard({
                       }`}
                     >
                       {kost.partnerVerified === false
-                        ? 'Menunggu Validasi Admin'
-                        : '✓ Tayang Publik'}
+                        ? 'Tayang • Belum Validasi'
+                        : '✓ Tervalidasi Admin'}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">

@@ -117,7 +117,7 @@ export default function MyKostView({
                       : 'bg-white/90 text-emerald-700'
                   }`}
                 >
-                  {k.partnerVerified === false ? 'Pending Admin' : '✓ Tayang'}
+                  {k.partnerVerified === false ? 'Belum Validasi' : '✓ Tervalidasi'}
                 </span>
               </div>
               <div className="flex flex-1 flex-col p-4">

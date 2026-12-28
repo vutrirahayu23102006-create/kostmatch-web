@@ -246,11 +246,8 @@ export default function App() {
     return token ? { Authorization: `Bearer ${token}`, ...extra } : extra;
   }
 
-  // Kost yang tampil ke publik hanya yang sudah tervalidasi Admin (partnerVerified !== false)
-  const publicKosts = useMemo(
-    () => kosts.filter((k) => k.partnerVerified !== false),
-    [kosts]
-  );
+  // Semua kost langsung tampil di Beranda (centang biru muncul setelah divalidasi Admin)
+  const publicKosts = kosts;
 
   const filteredKosts = useMemo(() => {
     const list = publicKosts.filter((kost) => {
@@ -603,8 +600,8 @@ export default function App() {
           setKosts((prev) => [created, ...prev]);
           showToast(
             created.partnerVerified
-              ? '✓ Kost berhasil di-upload & langsung tayang!'
-              : '✓ Kost berhasil di-upload! Menunggu validasi Admin sebelum tampil ke publik.'
+              ? '✓ Kost berhasil di-upload & tervalidasi!'
+              : '✓ Kost berhasil di-upload & langsung tayang (menunggu centang biru Admin).'
           );
           refreshAllFromApi();
           return { ok: true };
@@ -641,7 +638,7 @@ export default function App() {
     showToast(
       user?.role === 'admin'
         ? '✓ Kost berhasil ditambahkan (mode lokal)!'
-        : '✓ Kost berhasil ditambahkan & menunggu validasi Admin.'
+        : '✓ Kost berhasil ditambahkan & langsung tayang (belum centang biru).'
     );
     return { ok: true };
   }

@@ -26,18 +26,6 @@ function signUserToken(user) {
   );
 }
 
-function optionalAuth(req, _res, next) {
-  const header = req.headers.authorization || '';
-  if (header.startsWith('Bearer ')) {
-    try {
-      req.user = jwt.verify(header.slice(7), JWT_SECRET);
-    } catch {
-      req.user = null;
-    }
-  }
-  next();
-}
-
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   if (!header.startsWith('Bearer ')) {
@@ -292,21 +280,10 @@ app.post('/api/auth/reset-password', async (req, res) => {
   }
 });
 
-// Kosts (D2) — Publik hanya melihat kost tervalidasi Admin (partner_verified = 1)
-// Pemilik melihat kost tervalidasi + kost miliknya sendiri (termasuk Pending)
-// Admin melihat semua kost
-app.get('/api/kosts', optionalAuth, async (req, res) => {
+// Kosts (D2) — Kost baru langsung tampil tanpa centang biru hingga divalidasi Admin
+app.get('/api/kosts', async (_req, res) => {
   try {
-    let query = 'SELECT * FROM kosts WHERE partner_verified = 1 ORDER BY created_at DESC';
-    let params = [];
-    if (req.user?.role === 'admin') {
-      query = 'SELECT * FROM kosts ORDER BY created_at DESC';
-    } else if (req.user?.role === 'owner') {
-      query =
-        'SELECT * FROM kosts WHERE partner_verified = 1 OR owner_id = ? ORDER BY created_at DESC';
-      params = [req.user.id];
-    }
-    const [rows] = await pool.execute(query, params);
+    const [rows] = await pool.query('SELECT * FROM kosts ORDER BY created_at DESC');
     const mapped = await Promise.all(rows.map(mapKostRow));
     res.json(mapped);
   } catch (err) {
