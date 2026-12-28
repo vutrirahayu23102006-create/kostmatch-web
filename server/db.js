@@ -8,7 +8,9 @@ const USE_SSL = process.env.MYSQL_SSL === 'true';
 const MYSQL_CONFIG = MYSQL_URL
   ? {
       uri: MYSQL_URL,
-      ...(USE_SSL ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
+      ...(USE_SSL
+        ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } }
+        : { allowPublicKeyRetrieval: true }),
     }
   : {
       host: process.env.MYSQL_HOST || 'localhost',
@@ -16,8 +18,26 @@ const MYSQL_CONFIG = MYSQL_URL
       user: process.env.MYSQL_USER || 'root',
       password: process.env.MYSQL_PASSWORD || '',
       database: process.env.MYSQL_DATABASE || 'kostmatch_db',
-      ...(USE_SSL ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
+      ...(USE_SSL
+        ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } }
+        : { allowPublicKeyRetrieval: true }),
     };
+
+function buildUrlPoolConfig(urlStr, useSsl) {
+  const u = new URL(urlStr);
+  return {
+    host: u.hostname,
+    port: Number(u.port || 3306),
+    user: decodeURIComponent(u.username),
+    password: decodeURIComponent(u.password),
+    database: u.pathname.replace(/^\//, ''),
+    ...(useSsl
+      ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } }
+      : { allowPublicKeyRetrieval: true }),
+    waitForConnections: true,
+    connectionLimit: 10,
+  };
+}
 
 export let pool = null;
 
@@ -32,7 +52,9 @@ export async function initDatabase() {
       port: MYSQL_CONFIG.port,
       user: MYSQL_CONFIG.user,
       password: MYSQL_CONFIG.password,
-      ...(USE_SSL ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
+      ...(USE_SSL
+        ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } }
+        : { allowPublicKeyRetrieval: true }),
     });
 
     await bootstrapConn.query(
@@ -46,7 +68,7 @@ export async function initDatabase() {
       connectionLimit: 10,
     });
   } else {
-    pool = mysql.createPool(MYSQL_URL);
+    pool = mysql.createPool(buildUrlPoolConfig(MYSQL_URL, USE_SSL));
   }
 
   await pool.query(`
