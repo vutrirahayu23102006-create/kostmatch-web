@@ -18,6 +18,7 @@ import {
   getDistanceMetersFromCampus,
   isWithinAceh,
 } from '../data/mockKosts';
+import CameraCaptureModal from './CameraCaptureModal';
 
 export default function OwnerDashboard({
   kosts,
@@ -56,6 +57,8 @@ export default function OwnerDashboard({
   const [newLng, setNewLng] = useState(CAMPUS_CENTER.lng);
   const [locatingGps, setLocatingGps] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [cameraTarget, setCameraTarget] = useState(null); // null | 'new' | kostObj
+  const [processingPhoto, setProcessingPhoto] = useState(false);
   const [newLifestyle, setNewLifestyle] = useState({
     petFriendly: false,
     bebasJamMalam: true,
@@ -82,11 +85,20 @@ export default function OwnerDashboard({
 
   function compressFiles(fileList, onEachDataUrl) {
     const files = Array.from(fileList || []).slice(0, 5);
+    if (files.length === 0) return;
+    setProcessingPhoto(true);
+    let remaining = files.length;
+
+    const doneOne = () => {
+      remaining -= 1;
+      if (remaining <= 0) setProcessingPhoto(false);
+    };
+
     for (const file of files) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
           const maxW = 800;
           const scale = Math.min(1, maxW / img.width);
           const canvas = document.createElement('canvas');
@@ -95,10 +107,35 @@ export default function OwnerDashboard({
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           onEachDataUrl(canvas.toDataURL('image/jpeg', 0.75));
-        };
-        img.src = reader.result;
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+          doneOne();
+        }
       };
-      reader.readAsDataURL(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        setAddFormError('Gagal membaca file foto. Coba pilih foto lain (JPG/PNG).');
+        doneOne();
+      };
+      img.src = objectUrl;
+    }
+  }
+
+  function appendPhotoToTarget(target, dataUrl) {
+    if (target === 'new') {
+      setNewGallery((prev) => [...prev, dataUrl].slice(0, 5));
+      return;
+    }
+    if (target && target.id) {
+      const current =
+        Array.isArray(target.gallery) && target.gallery.length > 0
+          ? target.gallery
+          : [target.image];
+      const updated = [...current, dataUrl].slice(0, 5);
+      onUpdateKostDetails(target.id, {
+        image: updated[0],
+        gallery: updated,
+      });
     }
   }
 
@@ -435,16 +472,18 @@ export default function OwnerDashboard({
             <div className="text-xs font-semibold text-slate-700 sm:col-span-2 lg:col-span-3">
               <span>Galeri Foto Kamar (maks. 5 foto — Upload dari Galeri atau URL)</span>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <label className="cursor-pointer rounded-xl bg-[#5B21B6] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#4C1D95]">
+                <button
+                  type="button"
+                  onClick={() => setCameraTarget('new')}
+                  className="cursor-pointer rounded-xl bg-[#5B21B6] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#4C1D95]"
+                >
                   📷 Ambil Foto Kamera
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                </label>
+                </button>
+                {processingPhoto && (
+                  <span className="text-[11px] font-bold text-[#5B21B6]">
+                    Memproses foto...
+                  </span>
+                )}
                 <label className="cursor-pointer rounded-xl border border-[#5B21B6] bg-purple-50 px-3.5 py-2 text-xs font-bold text-[#5B21B6] hover:bg-purple-100">
                   + Pilih dari Galeri
                   <input
@@ -924,16 +963,13 @@ export default function OwnerDashboard({
                     Foto Kost ({(kost.gallery?.length || 1)}/5) — Klik × untuk hapus atau tambah foto baru
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    <label className="cursor-pointer rounded-lg bg-[#5B21B6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4C1D95]">
+                    <button
+                      type="button"
+                      onClick={() => setCameraTarget(kost)}
+                      className="cursor-pointer rounded-lg bg-[#5B21B6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4C1D95]"
+                    >
                       📷 Kamera
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={(e) => handleExistingKostPhotoAdd(kost, e)}
-                        className="hidden"
-                      />
-                    </label>
+                    </button>
                     <label className="cursor-pointer rounded-lg border border-[#5B21B6] bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-[#5B21B6] hover:bg-purple-100">
                       + Galeri
                       <input
@@ -1074,6 +1110,19 @@ export default function OwnerDashboard({
         )}
       </section>
       </div>
+
+      <CameraCaptureModal
+        open={Boolean(cameraTarget)}
+        onClose={() => setCameraTarget(null)}
+        onCapture={(dataUrl) => appendPhotoToTarget(cameraTarget, dataUrl)}
+        onFallbackFile={(e) => {
+          if (cameraTarget === 'new') {
+            handleImageUpload(e);
+          } else if (cameraTarget && cameraTarget.id) {
+            handleExistingKostPhotoAdd(cameraTarget, e);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -86,8 +86,16 @@ export default function App() {
   const [adminMetrics, setAdminMetrics] = useState(null);
   const [adminUsers, setAdminUsers] = useState([]);
 
-  // Saat buka link, langsung terbuka tampilan Customer (explore)
-  const [activeTab, setActiveTab] = useState('explore'); // explore | compare | surveys | owner | admin
+  // Saat buka link, langsung terbuka tampilan Customer (explore); simpan tab di sessionStorage agar tidak reset saat HP buka kamera
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('kostmatch_active_tab');
+      const allowed = ['explore', 'map', 'compare', 'favorites', 'mykost', 'surveys', 'owner', 'admin'];
+      return saved && allowed.includes(saved) ? saved : 'explore';
+    } catch {
+      return 'explore';
+    }
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilters, setSelectedFilters] = useState({});
   const [selectedGender, setSelectedGender] = useState(() => loadStoredSettings().defaultGender);
@@ -237,10 +245,11 @@ export default function App() {
         JSON.stringify(compareIds)
       );
       localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
+      sessionStorage.setItem('kostmatch_active_tab', activeTab);
     } catch {
       // ignore
     }
-  }, [user, token, favoriteIds, compareIds, settings]);
+  }, [user, token, favoriteIds, compareIds, settings, activeTab]);
 
   function authHeaders(extra = {}) {
     return token ? { Authorization: `Bearer ${token}`, ...extra } : extra;
