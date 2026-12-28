@@ -71,6 +71,26 @@ export default function MyKostView({
           </button>
         </div>
 
+        {ownedKosts.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-purple-300 bg-white p-8 text-center shadow-xs sm:p-10">
+            <Building2 className="mx-auto h-12 w-12 text-[#5B21B6]" />
+            <h3 className="mt-3 text-base font-extrabold text-slate-900">
+              Kamu belum meng-upload properti kost
+            </h3>
+            <p className="mt-1.5 text-sm text-slate-500">
+              Klik tombol di bawah untuk membuka Dashboard Pemilik dan mulai
+              menambahkan data serta foto kost pertamamu.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenOwnerDashboard}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#5B21B6] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#4C1D95]"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              + Upload Kost Pertama Saya
+            </button>
+          </div>
+        ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {ownedKosts.map((k) => (
             <div
@@ -121,6 +141,7 @@ export default function MyKostView({
             </div>
           ))}
         </div>
+        )}
       </div>
     );
   }

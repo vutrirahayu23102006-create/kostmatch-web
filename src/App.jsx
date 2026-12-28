@@ -543,29 +543,54 @@ export default function App() {
 
   async function handleUpdateKostDetails(kostId, updates) {
     if (apiOnline) {
-      await fetch(`/api/kosts/${kostId}`, {
-        method: 'PATCH',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(updates),
-      });
+      try {
+        const res = await fetch(`/api/kosts/${kostId}`, {
+          method: 'PATCH',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(updates),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.message || `Gagal menyimpan perubahan (HTTP ${res.status}).`);
+          return { ok: false, message: err.message };
+        }
+      } catch {
+        showToast('Gagal terhubung ke server saat menyimpan perubahan.');
+        return { ok: false };
+      }
     }
     setKosts((prev) =>
       prev.map((k) => (k.id === kostId ? { ...k, ...updates } : k))
     );
+    return { ok: true };
   }
 
   async function handleAddKost(newKostData) {
     if (apiOnline) {
-      const res = await fetch('/api/kosts', {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(newKostData),
-      });
-      if (res.ok) {
-        const created = await res.json();
-        setKosts((prev) => [created, ...prev]);
-        refreshAllFromApi();
-        return;
+      try {
+        const res = await fetch('/api/kosts', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(newKostData),
+        });
+        if (res.ok) {
+          const created = await res.json();
+          setKosts((prev) => [created, ...prev]);
+          showToast('✓ Kost berhasil di-upload & dipublikasikan!');
+          refreshAllFromApi();
+          return { ok: true };
+        }
+        const err = await res.json().catch(() => ({}));
+        const msg =
+          res.status === 413
+            ? 'Ukuran foto terlalu besar. Kurangi jumlah foto atau pilih foto lebih kecil.'
+            : err.message || `Gagal mengupload kost (HTTP ${res.status}).`;
+        showToast(msg);
+        return { ok: false, message: msg };
+      } catch {
+        const msg = 'Gagal terhubung ke server saat mengupload kost.';
+        showToast(msg);
+        return { ok: false, message: msg };
       }
     }
 
@@ -583,6 +608,8 @@ export default function App() {
       ...newKostData,
     };
     setKosts((prev) => [newKost, ...prev]);
+    showToast('✓ Kost berhasil ditambahkan (mode lokal)!');
+    return { ok: true };
   }
 
   async function handleVerifyTenant(kostId, tenantName) {
@@ -978,6 +1005,7 @@ export default function App() {
 
         {activeTab === 'owner' && user?.role === 'owner' && (
           <OwnerDashboard
+            key={user.id}
             kosts={kosts.filter((k) => !k.ownerId || k.ownerId === user.id)}
             surveys={surveys.filter((s) =>
               kosts

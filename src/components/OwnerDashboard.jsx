@@ -26,8 +26,10 @@ export default function OwnerDashboard({
   const [tenantNameInput, setTenantNameInput] = useState('');
   const [selectedKostId, setSelectedKostId] = useState(kosts[0]?.id || '');
 
-  // Form Tambah Kost Baru (SKPL-F08)
-  const [showAddForm, setShowAddForm] = useState(false);
+  // Form Tambah Kost Baru (SKPL-F08) — otomatis terbuka jika pemilik belum punya kost
+  const [showAddForm, setShowAddForm] = useState(kosts.length === 0);
+  const [submittingKost, setSubmittingKost] = useState(false);
+  const [addFormError, setAddFormError] = useState('');
   const [newName, setNewName] = useState('');
   const [newArea, setNewArea] = useState('');
   const [newGender, setNewGender] = useState('Campur');
@@ -92,9 +94,11 @@ export default function OwnerDashboard({
     compressFiles(e.target.files, (dataUrl) => {
       setNewGallery((prev) => [...prev, dataUrl].slice(0, 5));
     });
+    e.target.value = '';
   }
 
-  function handleExistingKostPhotoAdd(kost, fileList) {
+  function handleExistingKostPhotoAdd(kost, e) {
+    const fileList = e.target.files;
     const current =
       Array.isArray(kost.gallery) && kost.gallery.length > 0
         ? kost.gallery
@@ -107,6 +111,7 @@ export default function OwnerDashboard({
         gallery: updated,
       });
     });
+    e.target.value = '';
   }
 
   function handleAddPhotoUrl() {
@@ -115,29 +120,44 @@ export default function OwnerDashboard({
     setNewPhotoUrlInput('');
   }
 
-  function handleCreateKost(e) {
+  async function handleCreateKost(e) {
     e.preventDefault();
-    if (!newName.trim() || !newArea.trim()) return;
-    onAddKost({
-      name: newName.trim(),
-      area: newArea.trim(),
-      gender: newGender,
-      baseRent: Number(newBaseRent) || 0,
-      electricityEst: newLifestyle.listrikInclude ? 0 : Number(newElectricity) || 0,
-      waterFee: Number(newWater) || 0,
-      cleaningFee: Number(newCleaning) || 0,
-      deposit: Number(newDeposit) || 0,
-      availableRooms: Number(newRooms) || 1,
-      totalRooms: Number(newRooms) || 1,
-      image: newGallery[0] || '',
-      gallery: newGallery,
-      ownerName: user?.name || 'Pemilik Kost',
-      whatsapp: newWhatsapp.trim() || '081234567890',
-      lifestyle: newLifestyle,
-    });
-    setNewName('');
-    setNewArea('');
-    setShowAddForm(false);
+    setAddFormError('');
+    if (!newName.trim() || !newArea.trim()) {
+      setAddFormError('Nama kost dan lokasi wajib diisi.');
+      return;
+    }
+    setSubmittingKost(true);
+    try {
+      const result = await onAddKost({
+        name: newName.trim(),
+        area: newArea.trim(),
+        gender: newGender,
+        baseRent: Number(newBaseRent) || 0,
+        electricityEst: newLifestyle.listrikInclude ? 0 : Number(newElectricity) || 0,
+        waterFee: Number(newWater) || 0,
+        cleaningFee: Number(newCleaning) || 0,
+        deposit: Number(newDeposit) || 0,
+        availableRooms: Number(newRooms) || 1,
+        totalRooms: Number(newRooms) || 1,
+        image: newGallery[0] || '',
+        gallery: newGallery,
+        ownerName: user?.name || 'Pemilik Kost',
+        whatsapp: newWhatsapp.trim() || '081234567890',
+        lifestyle: newLifestyle,
+      });
+      if (result && result.ok === false) {
+        setAddFormError(result.message || 'Gagal mengupload kost. Coba lagi.');
+        return;
+      }
+      setNewName('');
+      setNewArea('');
+      setShowAddForm(false);
+    } catch {
+      setAddFormError('Terjadi kendala jaringan saat mengupload kost. Coba lagi.');
+    } finally {
+      setSubmittingKost(false);
+    }
   }
 
   return (
@@ -403,11 +423,18 @@ export default function OwnerDashboard({
             </div>
           </div>
 
+          {addFormError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+              {addFormError}
+            </div>
+          )}
+
           <button
             type="submit"
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+            disabled={submittingKost}
+            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Simpan & Publikasikan Kost
+            {submittingKost ? 'Menyimpan & Mengupload...' : 'Simpan & Publikasikan Kost'}
           </button>
         </form>
       )}
@@ -568,6 +595,25 @@ export default function OwnerDashboard({
         <h3 className="text-base font-bold text-[#5B21B6]">
           Kelola Ketersediaan Kamar (READY / FILLED) & Rincian Biaya Tambahan
         </h3>
+        {kosts.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-purple-300 bg-purple-50/60 p-6 text-center">
+            <Building2 className="mx-auto h-10 w-10 text-[#5B21B6]" />
+            <p className="mt-2 text-sm font-bold text-slate-800">
+              Belum ada kost yang di-upload pada akun ini
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Klik tombol di bawah untuk mulai menambahkan properti kost dan foto kamar.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAddForm(true)}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#5B21B6] px-4 py-2 text-xs font-bold text-white hover:bg-[#4C1D95]"
+            >
+              <PlusCircle className="h-4 w-4" />
+              Upload Kost Baru
+            </button>
+          </div>
+        ) : (
         <div className="mt-4 space-y-4">
           {kosts.map((kost) => (
             <div
@@ -772,7 +818,7 @@ export default function OwnerDashboard({
                         type="file"
                         accept="image/*"
                         capture="environment"
-                        onChange={(e) => handleExistingKostPhotoAdd(kost, e.target.files)}
+                        onChange={(e) => handleExistingKostPhotoAdd(kost, e)}
                         className="hidden"
                       />
                     </label>
@@ -782,7 +828,7 @@ export default function OwnerDashboard({
                         type="file"
                         accept="image/*"
                         multiple
-                        onChange={(e) => handleExistingKostPhotoAdd(kost, e.target.files)}
+                        onChange={(e) => handleExistingKostPhotoAdd(kost, e)}
                         className="hidden"
                       />
                     </label>
@@ -836,6 +882,7 @@ export default function OwnerDashboard({
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* Pengesahan Status Penyewa Sah (SKPL-F08 & SKPL-F09) */}
