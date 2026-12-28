@@ -11,10 +11,12 @@ import {
   MapPin,
 } from 'lucide-react';
 import {
+  ACEH_BOUNDS,
   CAMPUS_CENTER,
   LIFESTYLE_FILTERS,
   formatRupiah,
   getDistanceMetersFromCampus,
+  isWithinAceh,
 } from '../data/mockKosts';
 
 export default function OwnerDashboard({
@@ -139,6 +141,14 @@ export default function OwnerDashboard({
     }
     if (!newWhatsapp.trim()) {
       setAddFormError('Nomor WhatsApp aktif pemilik wajib diisi.');
+      return;
+    }
+    const latNum = Number(newLat);
+    const lngNum = Number(newLng);
+    if (!isWithinAceh(latNum, lngNum)) {
+      setAddFormError(
+        `Lokasi kost harus berada di wilayah Provinsi Aceh (Latitude ${ACEH_BOUNDS.minLat}–${ACEH_BOUNDS.maxLat}, Longitude ${ACEH_BOUNDS.minLng}–${ACEH_BOUNDS.maxLng}).`
+      );
       return;
     }
     setSubmittingKost(true);
@@ -368,8 +378,17 @@ export default function OwnerDashboard({
                     setLocatingGps(true);
                     navigator.geolocation.getCurrentPosition(
                       (pos) => {
-                        setNewLat(Number(pos.coords.latitude.toFixed(6)));
-                        setNewLng(Number(pos.coords.longitude.toFixed(6)));
+                        const gpsLat = Number(pos.coords.latitude.toFixed(6));
+                        const gpsLng = Number(pos.coords.longitude.toFixed(6));
+                        if (!isWithinAceh(gpsLat, gpsLng)) {
+                          setAddFormError(
+                            'Lokasi GPS Anda berada di luar Provinsi Aceh. Masukkan koordinat wilayah Aceh secara manual.'
+                          );
+                          setLocatingGps(false);
+                          return;
+                        }
+                        setNewLat(gpsLat);
+                        setNewLng(gpsLng);
                         setLocatingGps(false);
                       },
                       () => {
@@ -385,20 +404,24 @@ export default function OwnerDashboard({
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <label className="text-[11px] font-semibold text-slate-600">
-                  Latitude
+                  Latitude (Aceh: {ACEH_BOUNDS.minLat} – {ACEH_BOUNDS.maxLat})
                   <input
                     type="number"
                     step="0.0001"
+                    min={ACEH_BOUNDS.minLat}
+                    max={ACEH_BOUNDS.maxLat}
                     value={newLat}
                     onChange={(e) => setNewLat(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                   />
                 </label>
                 <label className="text-[11px] font-semibold text-slate-600">
-                  Longitude
+                  Longitude (Aceh: {ACEH_BOUNDS.minLng} – {ACEH_BOUNDS.maxLng})
                   <input
                     type="number"
                     step="0.0001"
+                    min={ACEH_BOUNDS.minLng}
+                    max={ACEH_BOUNDS.maxLng}
                     value={newLng}
                     onChange={(e) => setNewLng(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"

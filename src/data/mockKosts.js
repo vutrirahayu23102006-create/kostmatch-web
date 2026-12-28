@@ -27,6 +27,26 @@ export function formatRupiah(amount) {
 
 export const CAMPUS_CENTER = { lat: 5.2015, lng: 97.0635 };
 
+// Batas geografis wilayah Provinsi Aceh (lat: 1.9–6.1, lng: 94.9–98.3)
+export const ACEH_BOUNDS = {
+  minLat: 1.9,
+  maxLat: 6.1,
+  minLng: 94.9,
+  maxLng: 98.3,
+};
+
+export function isWithinAceh(lat, lng) {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return false;
+  return (
+    nLat >= ACEH_BOUNDS.minLat &&
+    nLat <= ACEH_BOUNDS.maxLat &&
+    nLng >= ACEH_BOUNDS.minLng &&
+    nLng <= ACEH_BOUNDS.maxLng
+  );
+}
+
 /** Hitung jarak (meter) dari titik kampus menggunakan rumus Haversine */
 export function getDistanceMetersFromCampus(lat, lng) {
   const R = 6371000;

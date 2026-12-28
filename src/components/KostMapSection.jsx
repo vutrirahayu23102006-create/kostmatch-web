@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MapPin, Navigation, Maximize2, X, ExternalLink, ArrowRight } from 'lucide-react';
-import { formatRupiah } from '../data/mockKosts';
+import { ACEH_BOUNDS, CAMPUS_CENTER, formatRupiah, isWithinAceh } from '../data/mockKosts';
 
 const PIN_POSITIONS = [
   { top: '34%', left: '26%' },
@@ -15,6 +15,7 @@ export default function KostMapSection({ kosts, onSelectDetail, fullPage = false
   const [selectedPinId, setSelectedPinId] = useState(kosts[0]?.id || null);
   const [fullMapOpen, setFullMapOpen] = useState(false);
   const [mapSearch, setMapSearch] = useState('');
+  const [mapScope, setMapScope] = useState('pin'); // pin | aceh
 
   const filteredMapKosts = kosts.filter(
     (k) =>
@@ -38,8 +39,14 @@ export default function KostMapSection({ kosts, onSelectDetail, fullPage = false
   }
 
   function getOsmEmbedUrl(kost) {
-    const lat = Number(kost?.lat || 5.2015);
-    const lng = Number(kost?.lng || 97.0635);
+    const rawLat = Number(kost?.lat);
+    const rawLng = Number(kost?.lng);
+    const lat = isWithinAceh(rawLat, rawLng) ? rawLat : CAMPUS_CENTER.lat;
+    const lng = isWithinAceh(rawLat, rawLng) ? rawLng : CAMPUS_CENTER.lng;
+    if (mapScope === 'aceh') {
+      const acehBbox = `${ACEH_BOUNDS.minLng}%2C${ACEH_BOUNDS.minLat}%2C${ACEH_BOUNDS.maxLng}%2C${ACEH_BOUNDS.maxLat}`;
+      return `https://www.openstreetmap.org/export/embed.html?bbox=${acehBbox}&layer=mapnik&marker=${lat}%2C${lng}`;
+    }
     const delta = 0.008;
     const bbox = `${(lng - delta).toFixed(4)}%2C${(lat - delta).toFixed(4)}%2C${(lng + delta).toFixed(4)}%2C${(lat + delta).toFixed(4)}`;
     return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lng}`;
@@ -48,14 +55,36 @@ export default function KostMapSection({ kosts, onSelectDetail, fullPage = false
   if (fullPage) {
     return (
       <div className="space-y-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-[#5B21B6]">
-            Jelajahi Kost di Peta
-          </h2>
-          <p className="text-sm text-slate-600">
-            Pilih kost di panel kiri untuk memusatkan pin OpenStreetMap atau cek rute di
-            Google Maps.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-extrabold text-[#5B21B6]">
+              Jelajahi Kost di Peta (Provinsi Aceh)
+            </h2>
+            <p className="text-sm text-slate-600">
+              Cakupan khusus wilayah Provinsi Aceh. Pilih kost di daftar untuk memusatkan pin
+              OpenStreetMap atau cek rute di Google Maps.
+            </p>
+          </div>
+          <div className="inline-flex rounded-xl border border-purple-200 bg-white p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setMapScope('pin')}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                mapScope === 'pin' ? 'bg-[#5B21B6] text-white' : 'text-slate-600 hover:bg-purple-50'
+              }`}
+            >
+              Fokus Pin Kost
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapScope('aceh')}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                mapScope === 'aceh' ? 'bg-[#5B21B6] text-white' : 'text-slate-600 hover:bg-purple-50'
+              }`}
+            >
+              Peta 1 Provinsi Aceh
+            </button>
+          </div>
         </div>
 
         <div className="grid w-full overflow-hidden rounded-3xl border border-purple-200/80 bg-white shadow-sm lg:grid-cols-12">

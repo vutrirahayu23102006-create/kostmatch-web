@@ -16,7 +16,13 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { LIFESTYLE_FILTERS, formatRupiah, normalizeWhatsAppNumber } from '../data/mockKosts';
+import {
+  CAMPUS_CENTER,
+  LIFESTYLE_FILTERS,
+  formatRupiah,
+  isWithinAceh,
+  normalizeWhatsAppNumber,
+} from '../data/mockKosts';
 
 export default function KostDetailModal({
   kost,
@@ -72,8 +78,10 @@ export default function KostDetailModal({
       ? (kost.reviews.reduce((acc, r) => acc + r.rating, 0) / kost.reviews.length).toFixed(1)
       : 'Baru';
 
-  const lat = Number(kost.lat || 5.2015);
-  const lng = Number(kost.lng || 97.0635);
+  const rawLat = Number(kost.lat);
+  const rawLng = Number(kost.lng);
+  const lat = isWithinAceh(rawLat, rawLng) ? rawLat : CAMPUS_CENTER.lat;
+  const lng = isWithinAceh(rawLat, rawLng) ? rawLng : CAMPUS_CENTER.lng;
   const delta = 0.006;
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${(lng - delta).toFixed(4)}%2C${(lat - delta).toFixed(4)}%2C${(lng + delta).toFixed(4)}%2C${(lat + delta).toFixed(4)}&layer=mapnik&marker=${lat}%2C${lng}`;
   const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;

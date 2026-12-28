@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initDatabase, pool } from './db.js';
+import { CAMPUS_CENTER, isWithinAceh } from '../src/data/mockKosts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, '../dist');
@@ -302,6 +303,16 @@ app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, r
       return res.status(400).json({ ok: false, message: 'Nomor WhatsApp pemilik wajib diisi.' });
     }
 
+    const latVal = k.lat !== undefined && k.lat !== '' ? Number(k.lat) : CAMPUS_CENTER.lat;
+    const lngVal = k.lng !== undefined && k.lng !== '' ? Number(k.lng) : CAMPUS_CENTER.lng;
+    if (!isWithinAceh(latVal, lngVal)) {
+      return res.status(400).json({
+        ok: false,
+        message:
+          'Lokasi kost harus berada di wilayah Provinsi Aceh (Latitude 1.9–6.1, Longitude 94.9–98.3).',
+      });
+    }
+
     const id = `kost-${Date.now()}`;
     const status = Number(k.availableRooms) > 0 ? 'READY' : 'FILLED';
     const initialVerified = req.user.role === 'admin' ? 1 : 0;
@@ -345,8 +356,8 @@ app.post('/api/kosts', requireAuth, requireRole('owner', 'admin'), async (req, r
         JSON.stringify(k.rules || ['Aturan disesuaikan dengan preferensi gaya hidup kost']),
         JSON.stringify(k.facilities || ['WiFi', 'Kamar Mandi Dalam', 'Dapur Bersama']),
         JSON.stringify(galleryArr),
-        Number(k.lat) || 5.2015,
-        Number(k.lng) || 97.0635,
+        latVal,
+        lngVal,
         initialVerified,
       ]
     );
@@ -375,6 +386,17 @@ app.patch('/api/kosts/:id', requireAuth, requireRole('owner', 'admin'), async (r
     }
 
     const u = req.body;
+    if (u.lat !== undefined || u.lng !== undefined) {
+      const checkLat = u.lat !== undefined ? Number(u.lat) : Number(existing.lat);
+      const checkLng = u.lng !== undefined ? Number(u.lng) : Number(existing.lng);
+      if (!isWithinAceh(checkLat, checkLng)) {
+        return res.status(400).json({
+          ok: false,
+          message:
+            'Lokasi kost harus berada di wilayah Provinsi Aceh (Latitude 1.9–6.1, Longitude 94.9–98.3).',
+        });
+      }
+    }
     const partnerVerifiedVal =
       req.user.role === 'admin' && typeof u.partnerVerified === 'boolean'
         ? u.partnerVerified
